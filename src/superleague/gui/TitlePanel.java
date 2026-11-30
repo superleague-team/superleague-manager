@@ -52,7 +52,7 @@ class TitlePanel extends JPanel {
         logo.setAlignmentX(Component.CENTER_ALIGNMENT);
         column.add(logo);
         column.add(Box.createVerticalStrut(8));
-        JLabel tagline = Theme.label("18개 구단 · 34라운드 · 5시즌. 당신의 축구 철학을 증명하세요.",
+        JLabel tagline = Theme.label("세계 최강 18개 구단의 리그. 우승보다 어려운 건 리그를 지키는 일입니다.",
                 Font.PLAIN, 15, Theme.ON_DARK_MUTED);
         tagline.setAlignmentX(Component.CENTER_ALIGNMENT);
         column.add(tagline);

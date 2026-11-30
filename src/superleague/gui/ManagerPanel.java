@@ -39,7 +39,7 @@ class ManagerPanel extends JPanel {
         header.setBorder(BorderFactory.createEmptyBorder(28, 32, 24, 32));
         header.add(Theme.label("감독 프로필 만들기", Font.BOLD, 28, Color.WHITE));
         header.add(Box.createVerticalStrut(6));
-        header.add(Theme.label("이름과 코칭 스타일을 정하세요. 코칭 스타일은 5시즌 내내 팀에 영향을 줍니다.",
+        header.add(Theme.label("이름과 코칭 스타일을 정하세요. 당신은 한 구단의 감독이자, 슈퍼리그의 운명을 짊어진 18명 중 한 명입니다.",
                 Font.PLAIN, 14, Theme.ON_DARK_MUTED));
         add(header, BorderLayout.NORTH);
 

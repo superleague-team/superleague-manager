@@ -117,6 +117,7 @@ class GamePanel extends JPanel {
         log(String.format("%s%s 감독으로 부임했습니다. 운영진 목표는 %d위 이내입니다.",
                 team.managerName() == null ? "" : team.managerName() + "(" + team.managerStyle().label + ") 님이 ",
                 team.name(), team.tier().targetRank()));
+        leagueWelcome().forEach(line -> log("[리그 사무국] " + line));
         if (team.managerStyle() != null) {
             log("[코칭 스타일] " + team.managerStyle().label + ": " + team.managerStyle().effect);
         }
@@ -724,6 +725,15 @@ class GamePanel extends JPanel {
         showPreview(); // after a match the result stays up; the next day shows the next match preview
     }
 
+    static List<String> leagueWelcome() {
+        return List.of("세계 최고 구단들만 모인 리그인 만큼 팬과 스폰서의 기대치도 최고입니다.",
+                String.format("현재 리그 흥행 지수는 %.0f입니다. 평범한 경기만 이어지면 관심은 금세 식습니다.",
+                        superleague.game.LeagueHype.START),
+                String.format("흥행이 %.0f 아래로 %d라운드 이어지면 리그는 해체됩니다.",
+                        superleague.game.LeagueHype.COLLAPSE_LINE, superleague.game.LeagueHype.COLLAPSE_ROUNDS),
+                "접전과 골, 공격 축구, 스타 선수 관리로 리그를 지켜 주세요.");
+    }
+
     private void playRound() {
         if (season.nextUserFixture() != null && !PreMatchDialog.show(this, season, team, lastResultLine, this::refresh)) {
             return;
@@ -1053,6 +1063,7 @@ class GamePanel extends JPanel {
                             + "%s의 성적과 상관없이 모든 구단이 원래 리그로 돌아갑니다.", season.seasonNumber(),
                     Season.MAX_SEASONS, team.name()), team.morale() >= 0, team.starPlayer());
             log("[엔딩] 리그 붕괴");
+            CrisisDialog.collapse(this, season, team);
             if (EndingDialog.show(this, team, season.positionLabel(team), collapse, scorer, season.career())) {
                 onNewGame.run();
             }
@@ -1073,6 +1084,9 @@ class GamePanel extends JPanel {
                         season.hype().value(), season.hype().sponsors()), last.starStays(), last.star());
             }
             log("[엔딩] " + last.title());
+            if (ending.fired()) {
+                CrisisDialog.fired(this, season, team);
+            }
             if (EndingDialog.show(this, team, season.positionLabel(team), last, topScorer, season.career())) {
                 onNewGame.run();
             }

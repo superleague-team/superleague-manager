@@ -65,7 +65,10 @@ public class GameFrame extends JFrame {
         Season season = new Season(teams, teams.get(teamIndex), random);
         GamePanel panel = new GamePanel(season, data, this::showStart);
         show(panel);
-        javax.swing.SwingUtilities.invokeLater(() -> DrawDialog.show(panel, season));
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            Dialogs.show(panel, "리그 사무국 서한", "슈퍼리그에 오신 것을 환영합니다.", GamePanel.leagueWelcome(), Dialogs.Tone.INFO, null, "리그를 지키겠습니다");
+            DrawDialog.show(panel, season);
+        });
     }
 
     private void showWarnings(SquadLoader.Result data) {
