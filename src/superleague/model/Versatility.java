@@ -55,7 +55,4 @@ public final class Versatility {
         return m.getOrDefault(role, 0.0);
     }
 
-    public static boolean canPlay(Role role, String slotLabel) {
-        return of(role, slotLabel) > 0;
-    }
 }

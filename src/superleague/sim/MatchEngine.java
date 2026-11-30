@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import superleague.model.Player;
-import superleague.model.Attributes;
 import superleague.model.TacticalRole;
 import superleague.model.Team;
 

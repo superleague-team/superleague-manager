@@ -187,21 +187,6 @@ public final class LiveMatch {
         return true;
     }
 
-    public boolean changeTactic(Team team, Tactic tactic, Instructions.Style style, int minute, int extra, int cut) {
-        if (finished) {
-            return false;
-        }
-        advance(cut);
-        team.setTactic(tactic);
-        if (style != Instructions.Style.CUSTOM) {
-            team.instructions().set(style.pressing, style.tempo, style.line, style.width);
-        }
-        String text = String.format("전술 변경: %s · %s (%s)", tactic.label(), Instructions.Style.of(team.instructions()).label,
-                team.name());
-        resimulate(cut, List.of(new MatchEvent(minute, extra, sideOf(team), MatchEvent.Type.SUB, text, 0, 0, null, false)));
-        return true;
-    }
-
     // Applies whatever the manager changed on the tactics board mid-match; new faces in the XI count as substitutions.
     public String reorganize(Team team, Team.Setup before, int minute, int extra, int cut) {
         if (finished) {

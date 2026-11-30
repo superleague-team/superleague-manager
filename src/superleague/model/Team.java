@@ -519,14 +519,6 @@ public class Team {
         morale = morale / 2;
     }
 
-    public double aerialHeight() {
-        return startingEleven().stream()
-                .filter(p -> p.position() != Position.GK)
-                .mapToInt(Player::height)
-                .average()
-                .orElse(180);
-    }
-
     public long footMismatches() {
         long n = 0;
         for (int i = 0; i < lineup.length; i++) {

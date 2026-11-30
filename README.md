@@ -19,48 +19,34 @@
 
 새로 추가된 화면 코드: `gui/Anim.java`(애니메이션), `gui/Kits.java`(유니폼·등번호), `gui/MatchPreview.java`(경기 전 화면), `gui/MatchResultOverlay.java`(경기 종료 카드).
 
-> **jar를 다시 만들 때**는 꼭 `--release 17`로 빌드하세요 (아래 명령 참고). 더 높은 JDK로 그냥 빌드하면 Java 17 PC와 웹 버전에서 실행되지 않습니다.
+> **jar를 다시 만들 때**는 꼭 `--release 17`로 빌드하세요 (아래 명령 참고). 더 높은 JDK로 그냥 빌드하면 Java 17 PC에서 실행되지 않습니다.
 
 ## 실행 방법
 
 | 방법 | 하는 법 | 언제 |
 | --- | --- | --- |
 | **VS Code** | 이 폴더(`superleague`)를 열고 `F5` 또는 실행 및 디버그(Ctrl+Shift+D)에서 **게임 실행** | 코드를 고쳤을 때 (항상 최신 코드로 실행) |
-| **더블클릭** | `게임 실행.vbs` | 그냥 게임만 할 때 (미리 빌드된 `SuperLeague.jar` 실행) |
-| **웹 브라우저** | `웹으로 실행.vbs` 또는 VS Code에서 **웹 버전 실행** | 브라우저 창에서 하고 싶을 때 (인터넷 필요) |
+| **jar** | `java -jar SuperLeague.jar` | 미리 빌드된 게임만 실행할 때 |
 
 VS Code에서 빨간 오류가 남아 있거나 실행이 안 되면: `Ctrl+Shift+P` → **Java: Clean Java Language Server Workspace** → Restart.
 
 명령줄로 직접 빌드할 때:
 
 ```bash
-javac --release 17 -encoding UTF-8 -d out $(find src -name "*.java")   # --release 17: 더 높은 JDK로 빌드해도 Java 17·웹(CheerpJ)에서 실행되게
+javac --release 17 -encoding UTF-8 -d out $(find src -name "*.java")   # --release 17: 더 높은 JDK로 빌드해도 Java 17에서 실행되게
 java -cp out superleague.Main            # 게임 창
-java -cp out superleague.Main --web      # 웹 버전
-java -cp out superleague.Main --console  # 터미널 텍스트 모드
 jar --create --file SuperLeague.jar --main-class superleague.Main -C out .   # 더블클릭용 jar 다시 만들기
 ```
-
-| 옵션 | 설명 |
-| --- | --- |
-| `--web` | 내장 웹 서버를 켜고 브라우저로 실행 |
-| `--console` | 터미널 텍스트 모드 |
-| `--auto` | 콘솔에서 입력 없이 시즌 끝까지 자동 진행 |
-| `--team 18` | `--auto`에서 맡을 구단 번호 (1~18) |
-| `--seed 42` | 콘솔 모드에서 같은 선수단·일정·결과 재현 |
 
 ## 폴더 구조
 
 ```
 superleague/
-├── 게임 실행.vbs         더블클릭 → 게임 창
-├── 웹으로 실행.vbs       더블클릭 → 브라우저에서 게임
-├── SuperLeague.jar       미리 빌드된 게임 (vbs가 실행)
+├── SuperLeague.jar       미리 빌드된 게임
 ├── README.md
 ├── data/
 │   ├── players.csv              선수 명단·능력치 (게임이 읽는 파일, 직접 고쳐도 됨)
 │   └── superleague_squads.xlsx  498명 엑셀 정리본 (참고용)
-├── web/index.html        웹 버전 페이지
 ├── src/superleague/      Java 소스 (아래 "코드 구조")
 ├── .vscode/              VS Code 실행 설정
 └── out/                  VS Code가 만드는 컴파일 결과 (자동 생성, 탐색기에서 숨김)
@@ -368,26 +354,16 @@ superleague/
 
 **성장**: 매 라운드 선수마다 일정 확률로 현재 능력이 2 오릅니다 (최대 능력까지). 확률은 나이(21세 이하가 가장 높고 32세 이상은 성장 없음), 최대까지 남은 차이, 팀 훈련 수준에 따라 달라집니다.
 
-## 웹 브라우저에서 실행
-
-- `웹으로 실행.vbs`를 더블클릭하면 게임에 내장된 작은 웹 서버가 켜지고 브라우저(크롬 권장)가 `http://127.0.0.1:8765/`로 열립니다.
-- 브라우저 안에서 [CheerpJ](https://cheerpj.com)(브라우저용 Java 실행기)가 **같은 SuperLeague.jar를 그대로** 실행합니다. 코드는 Java 그대로입니다.
-- 처음 한 번은 Java 엔진을 내려받느라 30초 정도 걸리고, **인터넷 연결이 필요**합니다.
-- 서버는 내 PC(127.0.0.1)에서만 접속됩니다. 작은 안내 창의 [확인]을 누르면 서버가 꺼집니다.
-- 한글 글꼴은 PC의 맑은 고딕(`C:\Windows\Fonts\malgun.ttf`)을 브라우저 쪽 Java에 넘겨서 씁니다.
-
 ## 코드 구조
 
 ```
 src/superleague/
-├── Main.java     실행 진입점, 옵션 처리
+├── Main.java     실행 진입점
 ├── model/        Team, Player, Role(세부 포지션), Versatility(포지션 범용성), Formation, Instructions, Tactic, Tier, Position, Foot, TrainingIntensity
 ├── data/         TeamData(18개 구단), SquadLoader(players.csv 읽기), PlayerGenerator(빈 자리 선수 생성)
 ├── sim/          MatchEngine(포아송 득점), LiveMatch(진행 중 경기·교체 3번/5명·전술 변경·체력), Commentary(문자 중계), MatchEvent, MatchStats, MatchResult, Fixture, ScheduleGenerator
-├── game/         Season(라운드 진행·사기·훈련·운영진 평가·다음 시즌), OwnerReview·Perk(3경기 구단주 평가), Reactions(팬·언론 반응), GroupDraw(밸런스 조 추첨)·Stage·Tie(포스트시즌), Reward, Verdict, Ending, RandomEvents, RoundReport
+├── game/         LeagueHype(리그 흥행), Season(라운드 진행·사기·훈련·운영진 평가·다음 시즌), OwnerReview·Perk(3경기 구단주 평가), Reactions(팬·언론 반응), GroupDraw(밸런스 조 추첨)·Stage·Tie(포스트시즌), Reward, Verdict, Ending, RandomEvents, RoundReport
 ├── gui/          GameFrame, StartPanel, GamePanel, TacticsPanel, LiveMatchDialog(경기 중계), PitchView(유니폼·등번호 경기장),
 │                 MatchPreview(경기 전 화면), MatchResultOverlay(경기 종료 카드), Kits(유니폼·등번호), Anim(애니메이션),
 │                 SubstitutionDialog(교체), GoalTimeline(골 타임라인), EndingDialog, Dialogs, Tables, Theme, Widgets, FlatUI
-├── ui/           ConsoleUI(콘솔 모드), Text(한글 폭 정렬)
-└── web/          WebServer(웹 버전용 로컬 서버)
 ```

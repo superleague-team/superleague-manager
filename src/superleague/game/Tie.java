@@ -40,10 +40,6 @@ public final class Tie {
         return note;
     }
 
-    public int legsPlayed() {
-        return legs.size();
-    }
-
     public Shootout shootout() {
         return shootout;
     }

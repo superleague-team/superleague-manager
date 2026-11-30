@@ -406,15 +406,6 @@ final class LiveMatchDialog extends JDialog {
         }
     }
 
-    private void applyLiveUpdate() {
-        result = live.result();
-        events = result.events();
-        reveal(events.get(eventIndex++));
-        updateStats();
-        updateSubButton();
-        pitch.repaint();
-    }
-
     private void openSubstitution() {
         boolean wasPaused = paused;
         setPaused(true);
