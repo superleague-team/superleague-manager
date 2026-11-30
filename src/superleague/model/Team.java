@@ -64,6 +64,15 @@ public class Team {
         squad.add(player);
     }
 
+    public void removePlayer(Player player) {
+        squad.remove(player);
+        for (int i = 0; i < lineup.length; i++) {
+            if (lineup[i] == player) {
+                lineup[i] = null;
+            }
+        }
+    }
+
     public int morale() {
         return morale;
     }

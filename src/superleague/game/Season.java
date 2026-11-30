@@ -324,6 +324,9 @@ public class Season {
 
     public List<String> startNextSeason() {
         List<String> news = new ArrayList<>();
+        hype.newSeason();
+        benched.clear();
+        promised = null;
         year++;
         for (Team team : teams) {
             team.resetSeason();
@@ -352,6 +355,11 @@ public class Season {
     }
 
     private int talkRound = -1;
+    public static final int STAR_PATIENCE = 2;
+    public static final double STAR_LEAVE_CHANCE = 0.5;
+    private final LeagueHype hype = new LeagueHype();
+    private final java.util.Map<Player, Integer> benched = new java.util.HashMap<>();
+    private Player promised;
 
     // Pre-match words: the effect depends on who is favourite and how the squad already feels.
     public boolean talkGiven() {
@@ -625,7 +633,70 @@ public class Season {
     }
 
     public boolean isFinished() {
-        return roundsPlayed >= TOTAL_ROUNDS;
+        return roundsPlayed >= TOTAL_ROUNDS || hype.collapsed();
+    }
+
+    public LeagueHype hype() {
+        return hype;
+    }
+
+    private int titleGap() {
+        List<Integer> points = teams.stream().map(Team::points).sorted(Comparator.reverseOrder()).toList();
+        return points.get(0) - points.get(1);
+    }
+
+    // Top-3 players left out of the XI for STAR_PATIENCE straight matches ask for a word with the manager.
+    private Player checkStars(List<String> alerts) {
+        List<Player> xi = userTeam.startingEleven();
+        List<Player> stars = userTeam.squad().stream()
+                .sorted(Comparator.comparingInt(Player::rating).reversed()).limit(3).toList();
+        Player unhappy = null;
+        for (Player star : stars) {
+            if (xi.contains(star)) {
+                benched.remove(star);
+                if (promised == star) {
+                    promised = null;
+                }
+                continue;
+            }
+            if (!star.isAvailable()) {
+                continue;
+            }
+            if (promised == star) {
+                promised = null;
+                alerts.addAll(starLeaves(star, "선발 약속을 지키지 않자"));
+                continue;
+            }
+            int streak = benched.merge(star, 1, Integer::sum);
+            if (streak >= STAR_PATIENCE && unhappy == null) {
+                benched.remove(star);
+                unhappy = star;
+            }
+        }
+        return unhappy;
+    }
+
+    public void promiseStart(Player star) {
+        promised = star;
+    }
+
+    public List<String> ignoreStar(Player star) {
+        if (random.nextDouble() < STAR_LEAVE_CHANCE) {
+            return starLeaves(star, "감독이 면담을 거절하자");
+        }
+        userTeam.changeMorale(-3);
+        return List.of(star.name() + " 선수가 불만을 품은 채 남았습니다. (팀 사기 -3)");
+    }
+
+    private List<String> starLeaves(Player star, String why) {
+        List<Team> others = teams.stream().filter(t -> t != userTeam).toList();
+        Team dest = others.get(random.nextInt(others.size()));
+        userTeam.removePlayer(star);
+        dest.addPlayer(star);
+        List<String> alerts = new ArrayList<>();
+        alerts.add(String.format("%s %s 선수가 %s(으)로 떠났습니다.", why, star.name(), dest.name()));
+        alerts.addAll(hype.starLeft(star.name()));
+        return alerts;
     }
 
     public List<MatchResult> userResults() {
@@ -681,6 +752,7 @@ public class Season {
             }
         }
 
+        engine.setHomeAdvantageScale(hype.homeAdvantageScale());
         List<MatchResult> results = new ArrayList<>();
         MatchResult userResult = null;
         for (Fixture f : fixtures) {
@@ -707,6 +779,20 @@ public class Season {
                 userResults.add(r);
             }
         }
+
+        LeagueHype.Update hu = hype.afterRound(results, userTeam, userTeam.tactic(),
+                roundsPlayed < REGULAR_ROUNDS ? titleGap() : -1);
+        news.add(String.format("리그 흥행 %.1f → %.1f (%s)", hu.before(), hu.after(), String.join(", ", hu.reasons())));
+        List<String> hypeAlerts = new ArrayList<>(hu.alerts());
+        if (hu.sponsorJoined()) {
+            userTeam.upgradeFacility();
+            teams.forEach(t -> t.changeMorale(2));
+            hypeAlerts.add("스폰서 효과: 우리 구단 시설 +1, 리그 전체 사기 +2");
+        }
+        if (hype.crowdDrop()) {
+            teams.forEach(t -> t.changeMorale(-1));
+        }
+        Player unhappy = userResult == null ? null : checkStars(hypeAlerts);
 
         for (Team team : teams) {
             team.squad().forEach(Player::passRound);
@@ -749,7 +835,7 @@ public class Season {
         pendingReview = review != null && review.reward() ? review : null;
         Shootout shootout = userShootout;
         userShootout = null;
-        return new RoundReport(roundsPlayed, results, userResult, news, reactions, review, shootout);
+        return new RoundReport(roundsPlayed, results, userResult, news, reactions, review, shootout, hypeAlerts, unhappy);
     }
 
     private OwnerReview ownerReview() {

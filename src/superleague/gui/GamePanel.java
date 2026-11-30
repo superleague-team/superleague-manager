@@ -55,6 +55,8 @@ class GamePanel extends JPanel {
     private final JProgressBar moraleBar = bar(-100, 100);
     private final JProgressBar trainingBar = bar(0, 100);
     private final JProgressBar facilityBar = bar(0, Team.MAX_FACILITY);
+    private final JProgressBar hypeBar = bar(0, 100);
+    private final JLabel hypeValue = valueLabel();
     private final JLabel moraleValue = valueLabel();
     private final JLabel trainingValue = valueLabel();
     private final JLabel facilityValue = valueLabel();
@@ -280,20 +282,26 @@ class GamePanel extends JPanel {
         addStatRow(p, g, 0, "사기", moraleBar, moraleValue);
         addStatRow(p, g, 1, "훈련 수준", trainingBar, trainingValue);
         addStatRow(p, g, 2, "구단 시설", facilityBar, facilityValue);
+        addStatRow(p, g, 3, "리그 흥행", hypeBar, hypeValue);
+        hypeBar.setToolTipText(String.format("<html>리그 전체의 흥행 지수입니다.<br>%.0f 미만: 관중 감소 · %.0f 미만: 구단 탈퇴 위기<br>"
+                        + "%.0f 미만이 %d라운드 이어지면 리그 붕괴 · %.0f 이상이 %d라운드 이어지면 스폰서 합류</html>",
+                superleague.game.LeagueHype.CROWD_LINE, superleague.game.LeagueHype.CRISIS_LINE,
+                superleague.game.LeagueHype.COLLAPSE_LINE, superleague.game.LeagueHype.COLLAPSE_ROUNDS,
+                superleague.game.LeagueHype.SPONSOR_LINE, superleague.game.LeagueHype.SPONSOR_ROUNDS));
 
         g.gridx = 0;
-        g.gridy = 3;
+        g.gridy = 4;
         g.gridwidth = 3;
         g.insets = new Insets(6, 0, 8, 0);
         p.add(squadInfo, g);
 
-        g.gridy = 4;
+        g.gridy = 5;
         g.insets = new Insets(4, 0, 0, 0);
         p.add(Theme.label("예상 경기력", Font.PLAIN, 12, Theme.MUTED), g);
-        g.gridy = 5;
+        g.gridy = 6;
         g.insets = new Insets(0, 0, 0, 0);
         p.add(performanceValue, g);
-        g.gridy = 6;
+        g.gridy = 7;
         p.add(performanceDetail, g);
         return p;
     }
@@ -542,7 +550,7 @@ class GamePanel extends JPanel {
         roundInfo.setText(String.format("시즌 %d/%d (%s) · %s · %d / %d 경기일 · %s · 조별 승점 %d · %d승 %d무 %d패 · 목표 %s",
                 season.seasonNumber(), Season.MAX_SEASONS, season.seasonLabel(), Season.formatDate(season.today()), played,
                 season.totalRounds(), season.positionLabel(team), team.points(), team.won(), team.drawn(), team.lost(),
-                team.tier().targetLabel()));
+                team.tier().targetLabel()) + String.format(" · 리그 흥행 %.0f", season.hype().value()));
 
         Fixture next = season.nextUserFixture();
         refreshOpponent(next);
@@ -582,6 +590,12 @@ class GamePanel extends JPanel {
                 Theme.signed(team.trainingModifier())));
         facilityBar.setValue(team.facility());
         facilityValue.setText(String.format("Lv.%d  %s", team.facility(), Theme.signed(team.facilityModifier())));
+        superleague.game.LeagueHype hype = season.hype();
+        hypeBar.setValue((int) Math.round(hype.value()));
+        hypeBar.setForeground(hype.value() < superleague.game.LeagueHype.CRISIS_LINE ? Theme.BAD
+                : hype.value() < superleague.game.LeagueHype.CROWD_LINE ? new java.awt.Color(0xD97706)
+                : hype.value() >= superleague.game.LeagueHype.SPONSOR_LINE ? Theme.GOOD : Theme.ACCENT);
+        hypeValue.setText(String.format("%.0f  %s", hype.value(), hype.status()));
         String perks = (team.teamworkRounds() > 0 ? " · 팀워크 특전 " + team.teamworkRounds() + "경기" : "")
                 + (team.trainingBoostRounds() > 0 ? " · 훈련 특전 " + team.trainingBoostRounds() + "경기" : "");
         squadInfo.setText(String.format("평균 체력 %.0f · 부상자 %d명%s", team.averageCondition(), team.injuredCount(), perks));
@@ -736,6 +750,7 @@ class GamePanel extends JPanel {
         while (!season.isFinished()) {
             last = season.playNextRound();
             recordRound(last);
+            leagueEvents(last, true);
             if (last.ownerReview() != null) {
                 ownerEvent(last.ownerReview(), true);
             }
@@ -753,6 +768,7 @@ class GamePanel extends JPanel {
     }
 
     private void afterRound(RoundReport report) {
+        leagueEvents(report, false);
         if (report.ownerReview() != null) {
             ownerEvent(report.ownerReview(), false);
             refresh();
@@ -764,6 +780,40 @@ class GamePanel extends JPanel {
         if (season.isFinished()) {
             finishSeason();
         }
+    }
+
+    // League hype alerts (sponsor, crisis, collapse) and a star asking to play.
+    private void leagueEvents(RoundReport report, boolean auto) {
+        report.hypeAlerts().forEach(a -> log("[리그] " + a));
+        if (!auto && !report.hypeAlerts().isEmpty()) {
+            boolean bad = report.hypeAlerts().stream().anyMatch(a -> a.contains("위기") || a.contains("붕괴") || a.contains("떠났"));
+            Dialogs.show(this, "리그 소식", String.format("리그 흥행 %.0f · %s", season.hype().value(), season.hype().status()),
+                    report.hypeAlerts(), bad ? Dialogs.Tone.WARN : Dialogs.Tone.GOOD, null, "확인");
+        }
+        Player star = report.unhappyStar();
+        if (star == null || !team.squad().contains(star)) {
+            return;
+        }
+        if (auto) {
+            season.promiseStart(star);
+            log("[리그] " + star.name() + " 선수에게 다음 경기 선발을 약속했습니다. (자동 진행)");
+            return;
+        }
+        int answer = Dialogs.show(this, "스타 선수 면담", star.name() + " 선수가 면담을 요청했습니다.",
+                List.of(String.format("최근 %d경기 연속 선발에서 빠지자 불만이 커졌습니다. (능력 %d)", Season.STAR_PATIENCE, star.rating()),
+                        "선발을 약속하면 다음 경기에 반드시 선발로 넣어야 합니다. 약속을 어기면 팀을 떠납니다.",
+                        String.format("무시하면 %.0f%% 확률로 팀을 떠나고, 남더라도 팀 사기가 떨어집니다.", Season.STAR_LEAVE_CHANCE * 100),
+                        String.format("스타가 떠나면 리그 흥행도 %.0f 떨어집니다.", -superleague.game.LeagueHype.STAR_LEFT)),
+                Dialogs.Tone.WARN, null, "무시한다", "다음 경기 선발 약속");
+        if (answer == 1) {
+            season.promiseStart(star);
+            log("[리그] " + star.name() + " 선수에게 다음 경기 선발을 약속했습니다.");
+        } else {
+            List<String> out = season.ignoreStar(star);
+            out.forEach(o -> log("[리그] " + o));
+            Dialogs.show(this, "스타 선수 면담", "면담 결과", out, Dialogs.Tone.WARN, null, "확인");
+        }
+        refresh();
     }
 
     private void recordRound(RoundReport report) {
@@ -997,6 +1047,17 @@ class GamePanel extends JPanel {
     private void finishSeason() {
         refresh();
         int rank = season.rankOf(team);
+        if (season.hype().collapsed()) {
+            Player scorer = team.squad().stream().max(Comparator.comparingInt(Player::goals)).orElseThrow();
+            Ending collapse = new Ending("리그 붕괴", String.format("시즌 %d/%d, 흥행 부진 끝에 슈퍼리그가 해체됐습니다. "
+                            + "%s의 성적과 상관없이 모든 구단이 원래 리그로 돌아갑니다.", season.seasonNumber(),
+                    Season.MAX_SEASONS, team.name()), team.morale() >= 0, team.starPlayer());
+            log("[엔딩] 리그 붕괴");
+            if (EndingDialog.show(this, team, season.positionLabel(team), collapse, scorer, season.career())) {
+                onNewGame.run();
+            }
+            return;
+        }
         SeasonReviewDialog.show(this, season, Ending.decide(team, rank));
         review("시즌 종료 평가");
         refresh();
@@ -1007,6 +1068,10 @@ class GamePanel extends JPanel {
         if (ending.fired() || season.isLastSeason()) {
             Ending last = ending.fired() ? ending
                     : Ending.career(team, season.titles(), season.targetsMet(), season.seasonNumber());
+            if (!ending.fired()) {
+                last = new Ending(last.title(), last.description() + String.format(" 리그 흥행 %.0f로 5시즌 동안 슈퍼리그를 지켜냈습니다. (스폰서 %d곳)",
+                        season.hype().value(), season.hype().sponsors()), last.starStays(), last.star());
+            }
             log("[엔딩] " + last.title());
             if (EndingDialog.show(this, team, season.positionLabel(team), last, topScorer, season.career())) {
                 onNewGame.run();

@@ -27,6 +27,12 @@ public class MatchEngine {
         return start(fixture).finish();
     }
 
+    private double homeAdvantageScale = 1.0;
+
+    public void setHomeAdvantageScale(double scale) {
+        homeAdvantageScale = scale;
+    }
+
     long nextSeed() {
         return random.nextLong();
     }
@@ -42,7 +48,8 @@ public class MatchEngine {
         List<Player> homeXi = home.startingEleven();
         List<Player> awayXi = away.startingEleven();
 
-        double homePower = home.performance() * (fixture.neutral() ? 1 : HOME_ADVANTAGE) * homeFitness;
+        double homeEdge = 1 + (HOME_ADVANTAGE - 1) * homeAdvantageScale;
+        double homePower = home.performance() * (fixture.neutral() ? 1 : homeEdge) * homeFitness;
         double awayPower = away.performance() * awayFitness;
 
         double homeExpected = BASE_GOALS * Math.pow(homePower / awayPower, STRENGTH_EXPONENT)

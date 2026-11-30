@@ -84,8 +84,15 @@ final class SeasonReviewDialog extends JDialog {
         JPanel right = new JPanel();
         right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
         right.setOpaque(false);
+        superleague.game.LeagueHype hype = season.hype();
+        List<Double> h = hype.history();
+        int from = Math.max(0, h.size() - season.roundsPlayed() - 1);
+        String league2 = String.format("<html><b>리그 흥행 %.0f</b> · %s<br>이번 시즌 %.0f → %.0f (최저 %.0f, 최고 %.0f)<br>누적 스폰서 %d곳</html>",
+                hype.value(), hype.status(), h.get(from), hype.value(),
+                h.subList(from, h.size()).stream().mapToDouble(Double::doubleValue).min().orElse(0),
+                h.subList(from, h.size()).stream().mapToDouble(Double::doubleValue).max().orElse(0), hype.sponsors());
         String[][] cards = {{"리그 타이틀", league}, {"우리 팀 타이틀", ours}, {"구단주 평가", owner},
-                {"팬 · 언론 평가", press.toString()}};
+                {"팬 · 언론 평가", press.toString()}, {"리그 흥행", league2}};
         for (int i = 0; i < cards.length; i++) {
             if (i > 0) {
                 right.add(javax.swing.Box.createVerticalStrut(10));
