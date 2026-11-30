@@ -288,6 +288,10 @@ public class Team {
         lineup[index] = player;
     }
 
+    public void clearLineup() {
+        lineup = new Player[11];
+    }
+
     public void autoPick() {
         List<Player> keep = startingEleven();
         lineup = new Player[11];

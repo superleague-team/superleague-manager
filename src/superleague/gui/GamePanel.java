@@ -103,11 +103,15 @@ class GamePanel extends JPanel {
         this.team = season.userTeam();
         this.onNewGame = onNewGame;
         setBackground(Theme.BG);
+        // A new manager picks his own XI: start with an empty board and no auto-pick.
+        team.setAutoLineup(false);
+        team.clearLineup();
 
         add(buildHeader(), BorderLayout.NORTH);
         add(buildSidebar(), BorderLayout.WEST);
         add(buildTabs(), BorderLayout.CENTER);
 
+        log("전술 탭에서 빈 자리를 눌러 선발 11명을 직접 채워 주세요. (\"지금 자동 선발\"로 한 번에 채울 수도 있습니다)");
         log(String.format("%s%s 감독으로 부임했습니다. 운영진 목표는 %d위 이내입니다.",
                 team.managerName() == null ? "" : team.managerName() + "(" + team.managerStyle().label + ") 님이 ",
                 team.name(), team.tier().targetRank()));
@@ -420,7 +424,20 @@ class GamePanel extends JPanel {
         resultScroll.getVerticalScrollBar().setUnitIncrement(16);
         tabs.addTab("라운드 결과", resultScroll);
         tactics = new TacticsPanel(team, this::refresh, buildTactic());
-        tabs.addTab("전술", tactics);
+        // Small windows scroll instead of squashing the pitch, so the position grid stays readable.
+        JPanel tacticsWrap = new ScrollableColumn() {
+            @Override
+            public boolean getScrollableTracksViewportHeight() {
+                return getParent() instanceof javax.swing.JViewport v && v.getHeight() > getPreferredSize().height;
+            }
+        };
+        tacticsWrap.setLayout(new BorderLayout());
+        tacticsWrap.setOpaque(false);
+        tacticsWrap.add(tactics, BorderLayout.CENTER);
+        JScrollPane tacticsScroll = new JScrollPane(tacticsWrap);
+        tacticsScroll.setBorder(BorderFactory.createEmptyBorder());
+        tacticsScroll.getVerticalScrollBar().setUnitIncrement(16);
+        tabs.addTab("전술", tacticsScroll);
 
         JTable standings = Tables.table(standingsModel,
                 row -> row < standingsSnapshot.size() && standingsSnapshot.get(row) == team, 1);

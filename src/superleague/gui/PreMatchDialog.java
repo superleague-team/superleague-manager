@@ -83,6 +83,21 @@ final class PreMatchDialog extends JDialog {
         tactics.addActionListener(e -> openTactics());
         JButton go = Theme.primaryButton("킥오프  ▶");
         go.addActionListener(e -> {
+            int empty = 11 - team.startingEleven().size();
+            if (empty > 0) {
+                int answer = Dialogs.show(this, "선발 명단", "선발 자리 " + empty + "곳이 비어 있습니다.",
+                        java.util.List.of("빈 자리를 채워야 킥오프할 수 있습니다.",
+                                "\"자동으로 채우기\"를 누르면 빈 자리에 가장 알맞은 선수를 넣습니다. 이미 넣은 선수는 그대로 둡니다."),
+                        Dialogs.Tone.WARN, null, "직접 채우기", "자동으로 채우기");
+                if (answer == 1) {
+                    team.validateLineup();
+                    onTacticsChanged.run();
+                    refreshPreview();
+                } else {
+                    openTactics();
+                }
+                return;
+            }
             kickoff = true;
             dispose();
         });

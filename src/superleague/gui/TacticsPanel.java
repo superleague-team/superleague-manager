@@ -642,6 +642,9 @@ class TacticsPanel extends JPanel {
                 } else {
                     g2.setColor(new Color(255, 255, 255, dragging ? 200 : 110));
                     g2.fillOval(dx - 4, dy - 4, 8, 8);
+                    g2.setFont(Theme.font(Font.BOLD, 9));
+                    g2.setColor(new Color(255, 255, 255, dragging ? 220 : 150));
+                    g2.drawString(d.name(), dx - g2.getFontMetrics().stringWidth(d.name()) / 2, dy + 15);
                 }
             }
             for (int i = 0; i < slots.size(); i++) {

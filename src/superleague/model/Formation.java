@@ -161,30 +161,61 @@ public enum Formation {
             new Slot("ST", Position.FW, Side.CENTER, 0.63, 0.18))),
     CUSTOM("사용자 지정", List.of());
 
-    public static final List<Slot> DOTS = buildDots();
+    public static final List<Slot> DOTS = Grid.DOTS;
 
-    private static List<Slot> buildDots() {
-        double[] xs = {0.10, 0.30, 0.50, 0.70, 0.90};
-        Object[][] rows = {
-                {0.76, new String[]{"LB", "CB", "CB", "CB", "RB"}},
-                {0.61, new String[]{"LWB", "DM", "DM", "DM", "RWB"}},
-                {0.47, new String[]{"LM", "CM", "CM", "CM", "RM"}},
-                {0.345, new String[]{"LAM", "AM", "AM", "AM", "RAM"}},
-                {0.22, new String[]{"LW", "LF", "CF", "RF", "RW"}},
-                {0.15, new String[]{null, "ST", "ST", "ST", null}}};
-        List<Slot> dots = new java.util.ArrayList<>();
-        for (Object[] row : rows) {
-            String[] labels = (String[]) row[1];
-            for (int c = 0; c < xs.length; c++) {
-                if (labels[c] == null) {
+    // Nested so it is ready while the enum constants above are still being built.
+    private static final class Grid {
+        static final List<Slot> DOTS = build();
+
+        private static List<Slot> build() {
+            double[] xs = {0.10, 0.30, 0.50, 0.70, 0.90};
+            Object[][] rows = {
+                    {0.78, new String[]{"LB", "CB", "CB", "CB", "RB"}},
+                    {0.64, new String[]{"LWB", "DM", "DM", "DM", "RWB"}},
+                    {0.50, new String[]{"LM", "CM", "CM", "CM", "RM"}},
+                    {0.37, new String[]{null, "AM", "AM", "AM", null}},
+                    {0.24, new String[]{"LW", "LF", "CF", "RF", "RW"}},
+                    {0.12, new String[]{null, "ST", "ST", "ST", null}}};
+            List<Slot> dots = new java.util.ArrayList<>();
+            for (Object[] row : rows) {
+                String[] labels = (String[]) row[1];
+                for (int c = 0; c < xs.length; c++) {
+                    if (labels[c] == null) {
+                        continue;
+                    }
+                    Role role = Role.forSlot(labels[c]);
+                    Side side = c == 0 ? Side.LEFT : c == xs.length - 1 ? Side.RIGHT : Side.CENTER;
+                    dots.add(new Slot(labels[c], role.group(), side, xs[c], (Double) row[0]));
+                }
+            }
+            return List.copyOf(dots);
+        }
+
+        // Puts every preset position on a grid spot: same label first, otherwise the nearest free spot.
+        static List<Slot> snap(List<Slot> preset) {
+            List<Slot> out = new java.util.ArrayList<>();
+            for (Slot s : preset) {
+                if (s.group() == Position.GK) {
+                    out.add(s);
                     continue;
                 }
-                Role role = Role.forSlot(labels[c]);
-                Side side = c == 0 ? Side.LEFT : c == xs.length - 1 ? Side.RIGHT : Side.CENTER;
-                dots.add(new Slot(labels[c], role.group(), side, xs[c], (Double) row[0]));
+                Slot best = null;
+                double bestScore = Double.MAX_VALUE;
+                for (Slot d : DOTS) {
+                    if (out.contains(d)) {
+                        continue;
+                    }
+                    String want = s.label().equals("LAM") || s.label().equals("RAM") ? "AM" : s.label();
+                    double score = Math.hypot(d.x() - s.x(), d.y() - s.y()) + (d.label().equals(want) ? 0 : 0.25);
+                    if (score < bestScore) {
+                        bestScore = score;
+                        best = d;
+                    }
+                }
+                out.add(best);
             }
+            return List.copyOf(out);
         }
-        return List.copyOf(dots);
     }
 
     public enum Side {
@@ -201,11 +232,13 @@ public enum Formation {
         }
 
         public String name() {
-            if (!label.equals("CB") && !label.equals("DM") && !label.equals("CM") && !label.equals("ST")) {
+            if (!label.equals("CB") && !label.equals("DM") && !label.equals("CM") && !label.equals("ST")
+                    && !label.equals("AM")) {
                 return label;
             }
             String base = label.equals("ST") ? "S" : label;
-            return x < 0.45 ? "L" + base : x > 0.55 ? "R" + base : label;
+            String center = label.equals("DM") || label.equals("AM") ? "C" + label : label;
+            return x < 0.45 ? "L" + base : x > 0.55 ? "R" + base : center;
         }
     }
 
@@ -214,7 +247,7 @@ public enum Formation {
 
     Formation(String label, List<Slot> slots) {
         this.label = label;
-        this.slots = slots;
+        this.slots = Grid.snap(slots);
     }
 
     public String label() {
