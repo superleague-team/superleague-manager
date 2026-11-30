@@ -1,6 +1,7 @@
 package superleague.game;
 
 import java.time.LocalDate;
+import superleague.model.Attributes;
 import superleague.model.DayActivity;
 import superleague.model.TeamTraining;
 import java.util.ArrayList;
@@ -342,11 +343,60 @@ public class Season {
         newRegularSeason();
         userResults.clear();
         roundsPlayed = 0;
+        talkRound = -1;
         plan.clear();
         pendingReview = null;
         today = dateOfRound(0).minusDays(7);
         motivate();
         return news;
+    }
+
+    private int talkRound = -1;
+
+    // Pre-match words: the effect depends on who is favourite and how the squad already feels.
+    public boolean talkGiven() {
+        return talkRound == roundsPlayed;
+    }
+
+    public String teamTalk(TeamTalk talk) {
+        Fixture f = nextUserFixture();
+        if (f == null || talkGiven()) {
+            return "";
+        }
+        talkRound = roundsPlayed;
+        Team opp = f.home() == userTeam ? f.away() : f.home();
+        double gap = userTeam.performance() / opp.performance();
+        boolean favourite = gap > 1.03;
+        boolean underdog = gap < 0.97;
+        boolean low = userTeam.morale() < 0;
+        int delta;
+        String reaction;
+        switch (talk) {
+            case CALM -> {
+                delta = underdog ? 4 : favourite ? -2 : 1;
+                reaction = underdog ? "부담을 내려놓은 듯 표정이 한결 가벼워졌습니다."
+                        : favourite ? "몇몇 선수들이 너무 느슨해진 것 같습니다." : "선수들이 고개를 끄덕입니다.";
+            }
+            case DEMAND -> {
+                delta = favourite && !low ? 4 : underdog ? -3 : 2;
+                reaction = delta > 2 ? "선수들의 눈빛이 달라졌습니다!"
+                        : delta < 0 ? "부담감에 표정이 굳어 버렸습니다." : "선수들이 각오를 다집니다.";
+            }
+            case BELIEVE -> {
+                delta = low ? 5 : 2;
+                reaction = low ? "가라앉았던 라커룸에 다시 힘이 돌기 시작합니다!" : "감독의 믿음에 선수들이 미소를 짓습니다.";
+            }
+            default -> {
+                delta = favourite ? 3 : underdog ? -1 : 1;
+                reaction = favourite ? "방심하지 않겠다는 각오가 보입니다."
+                        : underdog ? "오히려 상대를 의식해 위축된 모습입니다." : "선수들이 집중력을 끌어올립니다.";
+            }
+        }
+        if (delta > 0 && userTeam.managerStyle() == superleague.model.ManagerStyle.MOTIVATOR) {
+            delta += 2;
+        }
+        userTeam.changeMorale(delta);
+        return String.format("%s (사기 %+d)", reaction, delta);
     }
 
     private void motivate() {
@@ -405,9 +455,83 @@ public class Season {
         news.add(String.format("  %s · 훈련 수준 %d→%d · 평균 체력 %.0f→%.0f · 사기 %+d", what, training,
                 userTeam.training(), condition, userTeam.averageCondition(), userTeam.morale() - morale));
         news.add("  " + squadReaction(activity));
+        if (activity == DayActivity.TRAINING) {
+            trainingEvent(news);
+        }
         news.addAll(injuries);
         today = today.plusDays(1);
         return news;
+    }
+
+    public static final String GAIN = "[훈련 성과] ";
+    public static final String TWIST = "[돌발 변수] ";
+
+    // One possible standout moment per training day; harder sessions bring more of both kinds.
+    private void trainingEvent(List<String> news) {
+        List<Player> pool = userTeam.squad().stream().filter(Player::isAvailable).toList();
+        if (pool.isEmpty()) {
+            return;
+        }
+        TrainingIntensity intensity = userTeam.intensity();
+        double good = switch (intensity) {
+            case LIGHT -> 0.22;
+            case NORMAL -> 0.28;
+            case INTENSE -> 0.36;
+        };
+        double bad = switch (intensity) {
+            case LIGHT -> 0.05;
+            case NORMAL -> 0.10;
+            case INTENSE -> 0.20;
+        };
+        List<Player> young = pool.stream().filter(p -> p.age() <= 21).toList();
+        Player p = pool.get(random.nextInt(pool.size()));
+        double roll = random.nextDouble();
+        if (roll < good) {
+            switch (random.nextInt(5)) {
+                case 0, 1 -> {
+                    Player who = !young.isEmpty() && random.nextBoolean() ? young.get(random.nextInt(young.size())) : p;
+                    int attr = random.nextInt(Attributes.NAMES.length);
+                    if (who.trainBoost(attr, 1)) {
+                        news.add(GAIN + String.format("%s%s 선수의 %s이(가) 늘었습니다. (%s %d)",
+                                who.age() <= 21 ? "유망주 " : "", who.name(), Attributes.NAMES[attr],
+                                Attributes.NAMES[attr], who.attribute(attr)));
+                    }
+                }
+                case 2 -> {
+                    p.changeCondition(6);
+                    news.add(GAIN + p.name() + " 선수의 몸 상태가 최고입니다. (체력 +6)");
+                }
+                case 3 -> {
+                    userTeam.changeMorale(2);
+                    news.add(GAIN + "미니 게임에서 분위기가 살아났습니다. (사기 +2)");
+                }
+                default -> {
+                    userTeam.changeTraining(1);
+                    news.add(GAIN + "전술 훈련이 잘 맞아떨어졌습니다. (훈련 수준 +1)");
+                }
+            }
+        } else if (roll < good + bad) {
+            switch (random.nextInt(intensity == TrainingIntensity.INTENSE ? 3 : 2)) {
+                case 0 -> {
+                    p.changeCondition(-10);
+                    news.add(TWIST + p.name() + " 선수가 근육이 뭉쳐 훈련을 일찍 마쳤습니다. (체력 -10)");
+                }
+                case 1 -> {
+                    Player other = pool.get(random.nextInt(pool.size()));
+                    if (other == p) {
+                        userTeam.changeMorale(-1);
+                        news.add(TWIST + p.name() + " 선수가 출전 시간에 불만을 드러냈습니다. (사기 -1)");
+                    } else {
+                        userTeam.changeMorale(-2);
+                        news.add(TWIST + p.name() + " 선수와 " + other.name() + " 선수가 훈련 중 언쟁을 벌였습니다. (사기 -2)");
+                    }
+                }
+                default -> {
+                    userTeam.squad().forEach(x -> x.changeCondition(-2));
+                    news.add(TWIST + "강한 훈련이 이어지며 선수단 전체가 지쳤습니다. (전원 체력 -2)");
+                }
+            }
+        }
     }
 
     private String squadReaction(DayActivity activity) {

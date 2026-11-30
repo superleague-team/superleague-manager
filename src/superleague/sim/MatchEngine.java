@@ -150,7 +150,7 @@ public class MatchEngine {
     }
 
     // Average heading/leap of the outfield XI, on roughly a centimetre scale like the old height-only measure.
-    static double aerialSkill(Team t) {
+    public static double aerialSkill(Team t) {
         return t.startingEleven().stream().filter(p -> p.position() != superleague.model.Position.GK)
                 .mapToDouble(p -> skill(p, "헤더", 1, "점프 거리", 1) / 2).average().orElse(70);
     }

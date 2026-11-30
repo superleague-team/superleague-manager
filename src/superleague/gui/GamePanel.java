@@ -75,7 +75,13 @@ class GamePanel extends JPanel {
     private final JButton toMatchButton = Theme.secondaryButton("경기일까지  ▶▶");
 
     private final JTabbedPane tabs = new JTabbedPane();
-    private final JPanel resultPanel = new JPanel(new BorderLayout(0, 12));
+    // Fills the tab when the content is short, scrolls when the result board, other matches and news don't fit.
+    private final JPanel resultPanel = new ScrollableColumn() {
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof javax.swing.JViewport v && v.getHeight() > getPreferredSize().height;
+        }
+    };
     private final DefaultTableModel standingsModel =
             Tables.model("순위", "구단", "등급", "경기", "승", "무", "패", "득점", "실점", "득실", "승점", "진출");
     private final DefaultTableModel squadModel =
@@ -406,9 +412,13 @@ class GamePanel extends JPanel {
         tabs.setFont(Theme.font(Font.BOLD, 13));
         tabs.setBackground(Theme.BG);
 
+        resultPanel.setLayout(new BorderLayout(0, 12));
         resultPanel.setBackground(Theme.CARD);
         resultPanel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        tabs.addTab("라운드 결과", resultPanel);
+        JScrollPane resultScroll = new JScrollPane(resultPanel);
+        resultScroll.setBorder(BorderFactory.createEmptyBorder());
+        resultScroll.getVerticalScrollBar().setUnitIncrement(16);
+        tabs.addTab("라운드 결과", resultScroll);
         tactics = new TacticsPanel(team, this::refresh, buildTactic());
         tabs.addTab("전술", tactics);
 
@@ -635,19 +645,58 @@ class GamePanel extends JPanel {
         }
     }
 
+    // Last day's training line ("훈련 수준 52→53 · 평균 체력 ...") without its leading team-training label.
+    private static String summarizeDay(List<String> report) {
+        for (int i = report.size() - 1; i >= 0; i--) {
+            String line = report.get(i);
+            int cut = line.indexOf("훈련 수준");
+            if (cut < 0) {
+                cut = line.indexOf("평균 체력");
+            }
+            if (cut >= 0) {
+                return line.substring(cut);
+            }
+        }
+        return "";
+    }
+
     void advanceDays(boolean toMatchDay) {
+        int days = 0;
+        List<String> report = new java.util.ArrayList<>();
+        List<String> notable = new java.util.ArrayList<>();
         do {
             LocalDate day = season.today();
             String activity = season.activityOn(day).label;
             List<String> news = season.advanceDay();
             log(String.format("[%s] %s", Season.formatDate(day), activity));
             news.forEach(this::log);
+            report.add(Season.formatDate(day) + " · " + activity);
+            news.forEach(n -> report.add(n.strip()));
+            news.stream().map(String::strip)
+                    .filter(n -> n.startsWith(Season.GAIN) || n.startsWith(Season.TWIST) || n.contains("부상"))
+                    .forEach(n -> notable.add(Season.formatDate(day) + "  " + n));
+            days++;
         } while (toMatchDay && !season.isMatchDay() && !season.isFinished());
+        training.showReport(report);
         refresh();
+        if (!season.isFinished()) {
+            LocalDate today = season.today();
+            String next = season.isMatchDay() ? "오늘은 경기일입니다!" : "오늘 일정: " + season.activityOn(today).label;
+            LiveMatchDialog.GoalBanner.show(getRootPane(), days == 1 ? "하루가 지났습니다" : days + "일이 지났습니다",
+                    Season.formatDate(today), next, summarizeDay(report), 1400);
+        }
+        if (!notable.isEmpty()) {
+            boolean bad = notable.stream().anyMatch(n -> n.contains(Season.TWIST) || n.contains("부상"));
+            Dialogs.show(this, "훈련 보고", notable.size() + "건의 훈련 소식이 있습니다.", notable,
+                    bad ? Dialogs.Tone.WARN : Dialogs.Tone.GOOD, null, "확인");
+        }
         showPreview(); // after a match the result stays up; the next day shows the next match preview
     }
 
     private void playRound() {
+        if (season.nextUserFixture() != null && !PreMatchDialog.show(this, season, team, lastResultLine, this::refresh)) {
+            return;
+        }
         String round = Season.roundLabel(season.roundsPlayed());
         RoundReport report = season.playNextRound(live -> LiveMatchDialog.show(this, live, team, round));
         recordRound(report);
@@ -861,7 +910,11 @@ class GamePanel extends JPanel {
         JPanel center = new JPanel(new BorderLayout(0, 6));
         center.setOpaque(false);
         center.add(Theme.label("같은 라운드 다른 경기", Font.BOLD, 13, Theme.TEXT), BorderLayout.NORTH);
-        center.add(Tables.scroll(table), BorderLayout.CENTER);
+        JPanel list = new JPanel(new BorderLayout());
+        list.setOpaque(false);
+        list.add(table.getTableHeader(), BorderLayout.NORTH);
+        list.add(table, BorderLayout.CENTER);
+        center.add(list, BorderLayout.CENTER);
         resultPanel.add(center, BorderLayout.CENTER);
 
         if (!report.news().isEmpty() || !report.reactions().isEmpty()) {

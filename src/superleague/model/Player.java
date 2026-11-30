@@ -141,6 +141,16 @@ public class Player {
         return String.format("%s %s +2 (%d)", name, Attributes.NAMES[focus], attribute(focus));
     }
 
+    public boolean trainBoost(int index, int amount) {
+        int[] now = attributes();
+        if (now[index] >= 200) {
+            return false;
+        }
+        attributeOffsets[index] += amount;
+        trainedGain += amount;
+        return true;
+    }
+
     public void setAttributes(int[] values) {
         attributeOffsets = new int[values.length];
         for (int i = 0; i < values.length; i++) {

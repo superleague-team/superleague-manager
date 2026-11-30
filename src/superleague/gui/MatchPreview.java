@@ -65,7 +65,9 @@ final class MatchPreview extends JPanel {
             column.add(center(Theme.label(lastResult, Font.PLAIN, 12, Theme.MUTED)));
         }
         column.add(Box.createVerticalStrut(18));
-        column.add(hints(openTactics, !season.isFinished()));
+        if (openTactics != null) {
+            column.add(hints(openTactics, !season.isFinished()));
+        }
         add(column, BorderLayout.NORTH);
     }
 

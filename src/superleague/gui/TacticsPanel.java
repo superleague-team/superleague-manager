@@ -136,7 +136,7 @@ class TacticsPanel extends JPanel {
             }
             return c;
         });
-        Tables.widths(table, 50, 118, 108, 80, 40, 48, 48, 38, 46);
+        Tables.widths(table, 56, 104, 84, 68, 46, 46, 60);
         table.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         table.setToolTipText("선수 이름을 누르면 세부 능력, 다른 칸을 누르면 이 자리에 넣을 선수를 고를 수 있습니다.");
         table.addMouseListener(new MouseAdapter() {
@@ -363,9 +363,9 @@ class TacticsPanel extends JPanel {
         pitch.repaint();
 
         summary.setText(String.format(
-                "<html>선발 전력 <b>%.1f</b> · 평균 적합도 %.0f%% · 포지션 안 맞음 %d명 · 주발 불리 %d명 · 국적 호흡 %d쌍 (%s) · 평균 키 %.0fcm</html>",
+                "<html>선발 전력 <b>%.1f</b> · 평균 적합도 %.0f%% · 포지션 안 맞음 %d명 · 주발 불리 %d명 · 국적 호흡 %d쌍 (%s) · 공중볼(헤더·점프) %.0f</html>",
                 team.lineupStrength(), team.averageFit() * 100, team.roleMismatches(), team.footMismatches(), team.nationalityPairs(),
-                Theme.signed(team.chemistryModifier()), team.aerialHeight()));
+                Theme.signed(team.chemistryModifier()), superleague.sim.MatchEngine.aerialSkill(team)));
         effects.setText(String.format(
                 "득점 기대 x%.2f · 실점 기대 x%.2f · 경기당 체력 소모 %+d · 공중볼 비중 x%.2f",
                 in.attackFactor(), in.concedeFactor(), in.extraFatigue(), in.aerialWeight()));
@@ -428,7 +428,7 @@ class TacticsPanel extends JPanel {
     }
 
     private class LineupModel extends AbstractTableModel {
-        private final String[] columns = {"자리", "선수", "역할", "포지션", "현재", "체력", "주발", "키", "적합도"};
+        private final String[] columns = {"자리", "선수", "역할", "포지션", "현재", "체력", "적합도"};
 
         @Override
         public int getRowCount() {
@@ -461,8 +461,6 @@ class TacticsPanel extends JPanel {
                     case 3 -> b.positions();
                     case 4 -> b.rating();
                     case 5 -> b.condition();
-                    case 6 -> b.foot().label();
-                    case 7 -> b.height();
                     default -> b.injuredRounds() > 0 ? "부상 " + b.injuredRounds() : "후보";
                 };
             }
@@ -483,8 +481,6 @@ class TacticsPanel extends JPanel {
                 case 3 -> p.positions();
                 case 4 -> p.rating();
                 case 5 -> p.condition();
-                case 6 -> p.foot().label();
-                case 7 -> p.height();
                 default -> String.format("%.0f%%", Formation.fit(p, slot) * 100);
             };
         }

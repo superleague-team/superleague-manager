@@ -740,7 +740,8 @@ final class LiveMatchDialog extends JDialog {
     }
 
     // Centre-screen "goal!" card on the glass pane; clicks pass through and it fades out by itself.
-    private static final class GoalBanner extends JComponent {
+    // Also reused by the main screen to mark a day passing.
+    static final class GoalBanner extends JComponent {
         private final String title;
         private final String call;
         private final String detail;
@@ -759,15 +760,19 @@ final class LiveMatchDialog extends JDialog {
             String who = e.player() == null ? team.name() : e.player().name();
             String title = e.ownGoal() ? "자책골! " + who : "골! " + who + " 선수가 골을 넣었습니다!";
             String detail = team.name() + (e.assist() != null && !e.ownGoal() ? " · 도움 " + e.assist().name() : "");
-            GoalBanner banner = new GoalBanner(title, situation(e, events), detail,
-                    f.home().name() + "  " + e.homeScore() + " : " + e.awayScore() + "  " + f.away().name());
+            show(root, title, situation(e, events), detail,
+                    f.home().name() + "  " + e.homeScore() + " : " + e.awayScore() + "  " + f.away().name(), 3200);
+        }
+
+        static void show(javax.swing.JRootPane root, String title, String call, String detail, String score, int hold) {
+            GoalBanner banner = new GoalBanner(title, call, detail, score);
             root.setGlassPane(banner);
             banner.setVisible(true);
             long start = System.currentTimeMillis();
             Timer fade = new Timer(40, null);
             fade.addActionListener(ev -> {
                 long t = System.currentTimeMillis() - start;
-                banner.alpha = t < 3200 ? 1f : Math.max(0f, 1f - (t - 3200) / 700f);
+                banner.alpha = t < hold ? 1f : Math.max(0f, 1f - (t - hold) / 700f);
                 banner.repaint();
                 if (banner.alpha <= 0f || root.getGlassPane() != banner) {
                     fade.stop();
@@ -793,7 +798,7 @@ final class LiveMatchDialog extends JDialog {
             int h = 184;
             int x = (getWidth() - w) / 2;
             int y = (getHeight() - h) / 2;
-            g2.setColor(new Color(15, 23, 42, 235));
+            g2.setColor(new Color(15, 23, 42, 250));
             g2.fillRoundRect(x, y, w, h, 24, 24);
             g2.setColor(new Color(0xF59E0B));
             g2.setStroke(new java.awt.BasicStroke(3f));

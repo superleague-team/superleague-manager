@@ -40,6 +40,8 @@ final class TrainingPanel extends JPanel {
     private final List<java.time.LocalDate> calendarDays = new java.util.ArrayList<>();
     private final javax.swing.JButton nextDay = Theme.primaryButton("다음 날  ▶");
     private final javax.swing.JButton toMatch = Theme.secondaryButton("경기 당일까지  ▶▶");
+    private final JLabel report = Theme.label("<html><font color='#64748B'>훈련을 진행하면 그날의 성과와 돌발 변수가 여기에 나옵니다.</font></html>",
+            Font.PLAIN, 13, Theme.TEXT);
 
     TrainingPanel(Team team, superleague.game.Season season, Runnable onChange,
                   java.util.function.Consumer<Boolean> advance, javax.swing.JComponent intensity) {
@@ -124,6 +126,12 @@ final class TrainingPanel extends JPanel {
         calendarTop.add(Theme.label("<html>하루씩 훈련·휴식을 정합니다. 기본 계획은 경기 다음 날 회복, 경기 전날 가벼운 훈련, 일요일 휴식, "
                 + "나머지 날 훈련입니다. '활동' 칸을 눌러 바꿀 수 있습니다. 훈련하는 날에는 이번 주 팀 훈련과 훈련 강도가 적용됩니다.</html>",
                 Font.PLAIN, 12, Theme.MUTED), BorderLayout.CENTER);
+        report.setVerticalAlignment(javax.swing.SwingConstants.TOP);
+        javax.swing.JScrollPane reportScroll = new javax.swing.JScrollPane(report);
+        reportScroll.setBorder(BorderFactory.createEmptyBorder());
+        reportScroll.setPreferredSize(new java.awt.Dimension(400, 120));
+        reportScroll.getVerticalScrollBar().setUnitIncrement(16);
+        calendarTop.add(Theme.card("최근 훈련 보고", reportScroll), BorderLayout.SOUTH);
         calendar.add(calendarTop, BorderLayout.NORTH);
         JTable calendarTable = Tables.table(calendarModel, row -> row == 0, 1, 2, 3);
         Tables.widths(calendarTable, 130, 220, 110, 420);
@@ -296,5 +304,19 @@ final class TrainingPanel extends JPanel {
     private void apply(Runnable change) {
         change.run();
         onChange.run();
+    }
+
+    void showReport(List<String> lines) {
+        StringBuilder sb = new StringBuilder("<html>");
+        for (String line : lines) {
+            String color = line.startsWith(superleague.game.Season.GAIN) ? "#16A34A"
+                    : line.startsWith(superleague.game.Season.TWIST) || line.contains("부상") ? "#DC2626" : null;
+            boolean day = line.matches("^\\d{4}\\..*");
+            sb.append(day ? "<b>" : "").append(color == null ? "" : "<font color='" + color + "'>")
+                    .append(line.replace("<", "&lt;"))
+                    .append(color == null ? "" : "</font>").append(day ? "</b>" : "").append("<br>");
+        }
+        report.setText(sb.append("</html>").toString());
+        javax.swing.SwingUtilities.invokeLater(() -> report.scrollRectToVisible(new java.awt.Rectangle(0, 0, 1, 1)));
     }
 }
