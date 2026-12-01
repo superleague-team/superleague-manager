@@ -1,6 +1,6 @@
 package superleague.model;
 
-public class Instructions {
+public class Instructions implements java.io.Serializable {
     public static final int MIN = 1;
     public static final int MAX = 5;
     public static final int MID = 3;

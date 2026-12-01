@@ -5,7 +5,7 @@ import superleague.model.Team;
 
 public record MatchResult(Fixture fixture, int homeGoals, int awayGoals,
                           List<String> homeScorers, List<String> awayScorers,
-                          List<MatchEvent> events, MatchStats stats) {
+                          List<MatchEvent> events, MatchStats stats) implements java.io.Serializable {
 
     public int goalsFor(Team team) {
         return fixture.home() == team ? homeGoals : awayGoals;

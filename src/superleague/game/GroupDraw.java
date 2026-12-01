@@ -7,7 +7,7 @@ import java.util.Random;
 import superleague.model.Player;
 import superleague.model.Team;
 
-public record GroupDraw(List<Team[]> pots, List<Team> groupA, List<Team> groupB) {
+public record GroupDraw(List<Team[]> pots, List<Team> groupA, List<Team> groupB) implements java.io.Serializable {
 
     public static double strength(Team team) {
         return team.squad().stream().mapToInt(Player::rating).boxed()

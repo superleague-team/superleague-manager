@@ -5,7 +5,7 @@ import java.util.List;
 import superleague.model.Team;
 import superleague.sim.MatchResult;
 
-public final class Tie {
+public final class Tie implements java.io.Serializable {
     public final Stage stage;
     public final Team first;
     public final Team second;

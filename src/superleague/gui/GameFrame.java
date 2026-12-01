@@ -17,7 +17,13 @@ public class GameFrame extends JFrame {
 
     public GameFrame() {
         super("Super League Manager");
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                confirmExit();
+            }
+        });
         setMinimumSize(new Dimension(1180, 760));
         setIconImage(Logo.icon(64));
         showStart();
@@ -32,7 +38,7 @@ public class GameFrame extends JFrame {
     }
 
     private void showStart() {
-        show(new TitlePanel(this::showProfile));
+        show(new TitlePanel(this::showProfile, this::resume));
     }
 
     private void showProfile() {
@@ -63,12 +69,30 @@ public class GameFrame extends JFrame {
         }
         teams.get(teamIndex).setManager(managerName, managerStyle);
         Season season = new Season(teams, teams.get(teamIndex), random);
-        GamePanel panel = new GamePanel(season, data, this::showStart);
+        GamePanel panel = new GamePanel(season, data, null, this::showStart);
         show(panel);
         javax.swing.SwingUtilities.invokeLater(() -> {
             Dialogs.show(panel, "리그 사무국 서한", "슈퍼리그에 오신 것을 환영합니다.", GamePanel.leagueWelcome(), Dialogs.Tone.INFO, null, "리그를 지키겠습니다");
             DrawDialog.show(panel, season);
         });
+    }
+
+    private void resume(SaveStore.Save save) {
+        Kits.setUserKit(save.kitTeam(), save.kit());
+        show(new GamePanel(save.season(), null, save, this::showStart));
+    }
+
+    private void confirmExit() {
+        if (getContentPane() instanceof GamePanel game && game.inProgress()) {
+            int answer = Dialogs.show(game, "게임 종료", "진행 중인 게임을 저장할까요?",
+                    List.of("마지막 경기 직후 상태는 자동 저장 칸에 남아 있습니다.",
+                            "지금 상태를 원하는 저장 칸에 남기려면 \"저장하고 종료\"를 누르세요."),
+                    Dialogs.Tone.INFO, null, "취소", "저장하지 않고 종료", "저장하고 종료");
+            if (answer == 2 && !game.saveDialog() || answer != 1 && answer != 2) {
+                return;
+            }
+        }
+        System.exit(0);
     }
 
     private void showWarnings(SquadLoader.Result data) {

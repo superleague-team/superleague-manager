@@ -2,7 +2,7 @@ package superleague.model;
 
 import java.util.List;
 
-public class Player {
+public class Player implements java.io.Serializable {
     private final String name;
     private int age;
     private final Position position;

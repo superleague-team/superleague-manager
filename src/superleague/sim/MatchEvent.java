@@ -3,7 +3,7 @@ package superleague.sim;
 import superleague.model.Player;
 
 public record MatchEvent(int minute, int extra, Side side, Type type, String text, int homeScore, int awayScore,
-                         Player player, boolean ownGoal, Player assist) {
+                         Player player, boolean ownGoal, Player assist) implements java.io.Serializable {
 
     public MatchEvent(int minute, int extra, Side side, Type type, String text, int homeScore, int awayScore,
                       Player player, boolean ownGoal) {

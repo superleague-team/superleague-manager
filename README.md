@@ -294,6 +294,13 @@ superleague/
   - 목표 달성 → 시설 향상 또는 보너스 중 선택
   - 목표보다 3계단 이상 위 → 둘 다
   - 목표에 크게 못 미침 → 경고 (사기 −10)
+- **저장 · 이어하기**
+  - 게임 화면 오른쪽 위 `저장` 버튼 → 슬롯 1~3 중 하나에 저장 (이미 있으면 덮어쓸지 묻습니다).
+  - 매 경기가 끝날 때마다 **자동 저장** 칸에 저절로 저장됩니다. 엔딩이 나온 뒤에는 자동 저장하지 않습니다.
+  - 시작 화면 `이어하기` → 자동 저장 / 슬롯 1~3 중 골라 불러옵니다. 저장 파일이 하나도 없으면 버튼이 꺼져 있습니다.
+  - 게임 도중 창을 닫으면 `저장하고 종료 / 저장하지 않고 종료 / 취소`를 묻습니다.
+  - 저장 위치: `내 사용자 폴더\SuperLeagueManager\saves` (`autosave.sav`, `slot1.sav`~`slot3.sav`). 게임 폴더를 옮기거나 지워도 저장은 남습니다.
+  - 코드를 크게 바꾼 뒤에는 예전 저장 파일을 못 읽을 수 있습니다. 이때는 "이전 버전의 게임에서 만든 저장 파일" 안내가 나옵니다.
 - **다크 모드**: 시작 화면 오른쪽 위나 게임 화면 위쪽의 `다크 모드` / `라이트 모드` 버튼으로 바로 바뀝니다. 선택은 저장되어 다음 실행 때도 유지됩니다.
 - **하루 훈련 메시지**: `다음 날 ▶`을 누를 때마다 그날 한 일(팀 훈련 종류·강도), 훈련 수준·평균 체력 변화, 사기 변화와 선수단 반응(누가 돋보였는지, 지쳤는지, 분위기 등)이 소식에 나옵니다.
 - **성장 속도**: 21세 이하 유망주는 시즌당 평균 약 +4, 22~25세는 약 +1.4 정도로 천천히 성장합니다(200점 만점).
@@ -367,7 +374,7 @@ src/superleague/
 ├── data/         TeamData(18개 구단), SquadLoader(players.csv 읽기), PlayerGenerator(빈 자리 선수 생성)
 ├── sim/          MatchEngine(포아송 득점), LiveMatch(진행 중 경기·교체 3번/5명·전술 변경·체력), Commentary(문자 중계), MatchEvent, MatchStats, MatchResult, Fixture, ScheduleGenerator
 ├── game/         LeagueHype(리그 흥행), Season(라운드 진행·사기·훈련·운영진 평가·다음 시즌), OwnerReview·Perk(3경기 구단주 평가), Reactions(팬·언론 반응), GroupDraw(밸런스 조 추첨)·Stage·Tie(포스트시즌), Reward, Verdict, Ending, RandomEvents, RoundReport
-├── gui/          GameFrame, StartPanel, GamePanel, TacticsPanel, LiveMatchDialog(경기 중계), PitchView(유니폼·등번호 경기장),
+├── gui/          GameFrame, StartPanel, GamePanel, SaveStore·SaveSlotDialog(저장/불러오기), TacticsPanel, LiveMatchDialog(경기 중계), PitchView(유니폼·등번호 경기장),
 │                 MatchPreview(경기 전 화면), MatchResultOverlay(경기 종료 카드), Kits(유니폼·등번호), Anim(애니메이션),
 │                 SubstitutionDialog(교체), GoalTimeline(골 타임라인), EndingDialog, Dialogs, Tables, Theme, Widgets, FlatUI
 ```

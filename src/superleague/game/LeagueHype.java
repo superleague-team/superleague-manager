@@ -8,7 +8,7 @@ import superleague.sim.MatchEvent;
 import superleague.sim.MatchResult;
 
 // League-wide popularity. Every round the whole league's matches move it; if it stays too low the league collapses.
-public final class LeagueHype {
+public final class LeagueHype implements java.io.Serializable {
     // ---- Tuning: all balance numbers live here ----
     public static final double START = 70;
     public static final double DECAY = 2.0;

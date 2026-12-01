@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class Team {
+public class Team implements java.io.Serializable {
     public static final int MAX_FACILITY = 5;
 
     private final String name;

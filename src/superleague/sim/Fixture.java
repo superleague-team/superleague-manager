@@ -2,7 +2,7 @@ package superleague.sim;
 
 import superleague.model.Team;
 
-public record Fixture(int round, Team home, Team away, boolean neutral) {
+public record Fixture(int round, Team home, Team away, boolean neutral) implements java.io.Serializable {
     public Fixture(int round, Team home, Team away) {
         this(round, home, away, false);
     }

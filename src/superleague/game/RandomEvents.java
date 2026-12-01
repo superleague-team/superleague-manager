@@ -5,7 +5,7 @@ import java.util.Random;
 import superleague.model.Player;
 import superleague.model.Team;
 
-public class RandomEvents {
+public class RandomEvents implements java.io.Serializable {
     private static final double EVENT_CHANCE = 0.15;
 
     private final Random random;

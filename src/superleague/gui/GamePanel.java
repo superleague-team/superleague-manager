@@ -74,6 +74,7 @@ class GamePanel extends JPanel {
     private final JButton playButton = Theme.primaryButton("경기 진행  ▶");
     private final JButton autoButton = Theme.secondaryButton("시즌 끝까지 자동 진행");
     private String lastResultLine;
+    private boolean gameOver;
     private final JButton toMatchButton = Theme.secondaryButton("경기일까지  ▶▶");
 
     private final JTabbedPane tabs = new JTabbedPane();
@@ -99,19 +100,33 @@ class GamePanel extends JPanel {
     private TacticsPanel tactics;
     private TrainingPanel training;
 
-    GamePanel(Season season, SquadLoader.Result data, Runnable onNewGame) {
+    GamePanel(Season season, SquadLoader.Result data, SaveStore.Save loaded, Runnable onNewGame) {
         super(new BorderLayout());
         this.season = season;
         this.team = season.userTeam();
         this.onNewGame = onNewGame;
         setBackground(Theme.BG);
-        // A new manager picks his own XI: start with an empty board and no auto-pick.
-        team.setAutoLineup(false);
-        team.clearLineup();
+        if (loaded == null) {
+            // A new manager picks his own XI: start with an empty board and no auto-pick.
+            team.setAutoLineup(false);
+            team.clearLineup();
+        }
 
         add(buildHeader(), BorderLayout.NORTH);
         add(buildSidebar(), BorderLayout.WEST);
         add(buildTabs(), BorderLayout.CENTER);
+
+        if (loaded != null) {
+            newsArea.setText(loaded.log());
+            lastResultLine = loaded.lastResult();
+            for (Object row : loaded.history()) {
+                historyModel.addRow((java.util.Vector<?>) row);
+            }
+            log(String.format("[저장] %s 저장 파일을 불러왔습니다.", loaded.savedAt().format(java.time.format.DateTimeFormatter.ofPattern("MM.dd HH:mm"))));
+            showPlaceholderResult();
+            refresh();
+            return;
+        }
 
         log("전술 탭에서 빈 자리를 눌러 선발 11명을 직접 채워 주세요. (\"지금 자동 선발\"로 한 번에 채울 수도 있습니다)");
         log(String.format("%s%s 감독으로 부임했습니다. 운영진 목표는 %d위 이내입니다.",
@@ -172,7 +187,13 @@ class GamePanel extends JPanel {
         right.add(nextDetail);
         JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
         east.setOpaque(false);
-        east.add(Theme.themeToggle(this));
+        JButton save = Theme.secondaryButton("저장");
+        save.addActionListener(e -> saveDialog());
+        JPanel tools = new JPanel(new java.awt.GridLayout(2, 1, 0, 6));
+        tools.setOpaque(false);
+        tools.add(save);
+        tools.add(Theme.themeToggle(this));
+        east.add(tools);
         east.add(right);
         header.add(east, BorderLayout.EAST);
 
@@ -746,6 +767,7 @@ class GamePanel extends JPanel {
         ShootoutDialog.show(this, report.shootout());
         refresh();
         afterRound(report);
+        autosave();
     }
 
     private void autoToEnd() {
@@ -775,6 +797,7 @@ class GamePanel extends JPanel {
         }
         refresh();
         finishSeason();
+        autosave();
     }
 
     private void afterRound(RoundReport report) {
@@ -1062,6 +1085,7 @@ class GamePanel extends JPanel {
             Ending collapse = new Ending("리그 붕괴", String.format("시즌 %d/%d, 흥행 부진 끝에 슈퍼리그가 해체됐습니다. "
                             + "%s의 성적과 상관없이 모든 구단이 원래 리그로 돌아갑니다.", season.seasonNumber(),
                     Season.MAX_SEASONS, team.name()), team.morale() >= 0, team.starPlayer());
+            gameOver = true;
             log("[엔딩] 리그 붕괴");
             CrisisDialog.collapse(this, season, team);
             if (EndingDialog.show(this, team, season.positionLabel(team), collapse, scorer, season.career())) {
@@ -1083,6 +1107,7 @@ class GamePanel extends JPanel {
                 last = new Ending(last.title(), last.description() + String.format(" 리그 흥행 %.0f로 5시즌 동안 슈퍼리그를 지켜냈습니다. (스폰서 %d곳)",
                         season.hype().value(), season.hype().sponsors()), last.starStays(), last.star());
             }
+            gameOver = true;
             log("[엔딩] " + last.title());
             if (ending.fired()) {
                 CrisisDialog.fired(this, season, team);
@@ -1106,6 +1131,43 @@ class GamePanel extends JPanel {
         refresh();
         DrawDialog.show(this, season);
         refresh();
+    }
+
+    boolean inProgress() {
+        return !gameOver;
+    }
+
+    // Returns false when the player cancels or the write fails.
+    boolean saveDialog() {
+        int slot = SaveSlotDialog.pick(this, true);
+        if (slot < 0) {
+            return false;
+        }
+        try {
+            SaveStore.save(slot, snapshot());
+            log("[저장] " + SaveStore.slotName(slot) + "에 저장했습니다.");
+            return true;
+        } catch (java.io.IOException ex) {
+            Dialogs.show(this, "저장 실패", "파일을 쓰지 못했습니다.", List.of(String.valueOf(ex.getMessage())),
+                    Dialogs.Tone.WARN, null, "확인");
+            return false;
+        }
+    }
+
+    private void autosave() {
+        if (gameOver) {
+            return;
+        }
+        try {
+            SaveStore.save(0, snapshot());
+        } catch (java.io.IOException ex) {
+            log("[저장] 자동 저장 실패: " + ex.getMessage());
+        }
+    }
+
+    private SaveStore.Save snapshot() {
+        return new SaveStore.Save(season, Kits.userKit(), Kits.userTeamName(), newsArea.getText(), lastResultLine,
+                new java.util.Vector<>(historyModel.getDataVector()), java.time.LocalDateTime.now());
     }
 
     private void log(String line) {

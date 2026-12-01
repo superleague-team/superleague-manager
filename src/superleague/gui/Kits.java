@@ -19,7 +19,7 @@ import superleague.model.Team;
  */
 final class Kits {
     /** shirt = main colour, trim = stripes/outline, number = colour of the shirt number. */
-    record Kit(Color shirt, Color trim, Color number, boolean striped) {
+    record Kit(Color shirt, Color trim, Color number, boolean striped) implements java.io.Serializable {
     }
 
     record Match(Kit home, Kit away, Kit homeKeeper, Kit awayKeeper) {
@@ -76,6 +76,14 @@ final class Kits {
     static void setUserKit(String teamName, Kit kit) {
         userTeamName = kit == null ? null : teamName;
         userKit = kit;
+    }
+
+    static Kit userKit() {
+        return userKit;
+    }
+
+    static String userTeamName() {
+        return userTeamName;
     }
 
     static Kit of(Team team) {

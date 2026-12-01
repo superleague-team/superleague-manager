@@ -8,8 +8,9 @@ import superleague.model.Player;
 import superleague.model.Position;
 import superleague.model.Team;
 
-public final class Shootout {
-    public record Kick(Team team, Player taker, boolean scored, String text, int firstScore, int secondScore) {
+public final class Shootout implements java.io.Serializable {
+    public record Kick(Team team, Player taker, boolean scored, String text, int firstScore, int secondScore)
+            implements java.io.Serializable {
     }
 
     public final Team first;

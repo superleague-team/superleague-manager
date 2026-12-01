@@ -21,7 +21,7 @@ import superleague.sim.LiveMatch;
 import superleague.sim.MatchResult;
 import superleague.sim.ScheduleGenerator;
 
-public class Season {
+public class Season implements java.io.Serializable {
     public static final int REGULAR_ROUNDS = 27;
     public static final int TOTAL_ROUNDS = 34;
     public static final int MID_SEASON_ROUND = 14;

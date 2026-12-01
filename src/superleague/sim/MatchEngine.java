@@ -7,7 +7,7 @@ import superleague.model.Player;
 import superleague.model.TacticalRole;
 import superleague.model.Team;
 
-public class MatchEngine {
+public class MatchEngine implements java.io.Serializable {
     private static final double BASE_GOALS = 1.35;
     private static final double STRENGTH_EXPONENT = 2.5;
     private static final double HOME_ADVANTAGE = 1.04;

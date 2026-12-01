@@ -3,7 +3,7 @@ package superleague.sim;
 import java.util.List;
 
 public record MatchStats(int homePossession, int homeShots, int awayShots, int homeOnTarget, int awayOnTarget,
-                         int homeCorners, int awayCorners, int homeYellows, int awayYellows) {
+                         int homeCorners, int awayCorners, int homeYellows, int awayYellows) implements java.io.Serializable {
 
     public int awayPossession() {
         return 100 - homePossession;

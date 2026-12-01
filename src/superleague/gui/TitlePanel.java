@@ -15,7 +15,7 @@ import javax.swing.JPanel;
 
 class TitlePanel extends JPanel {
 
-    TitlePanel(Runnable onNewGame) {
+    TitlePanel(Runnable onNewGame, java.util.function.Consumer<SaveStore.Save> onContinue) {
         super(new GridBagLayout());
         JPanel column = new JPanel() {
             private float alpha = 0f;
@@ -64,6 +64,24 @@ class TitlePanel extends JPanel {
         start.addActionListener(e -> onNewGame.run());
         ((Widgets.FlatButton) start).fixSize(220, 46);
         column.add(start);
+        column.add(Box.createVerticalStrut(10));
+        JButton resume = Theme.secondaryButton("이어하기");
+        resume.setAlignmentX(Component.CENTER_ALIGNMENT);
+        ((Widgets.FlatButton) resume).fixSize(220, 46);
+        resume.setEnabled(SaveStore.any());
+        resume.addActionListener(e -> {
+            int slot = SaveSlotDialog.pick(this, false);
+            if (slot < 0) {
+                return;
+            }
+            try {
+                onContinue.accept(SaveStore.load(slot));
+            } catch (java.io.IOException ex) {
+                Dialogs.show(this, "불러오기 실패", SaveStore.slotName(slot), java.util.List.of(String.valueOf(ex.getMessage())),
+                        Dialogs.Tone.WARN, null, "확인");
+            }
+        });
+        column.add(resume);
         column.add(Box.createVerticalStrut(10));
         JButton quit = Theme.secondaryButton("종료");
         quit.setAlignmentX(Component.CENTER_ALIGNMENT);

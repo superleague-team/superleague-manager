@@ -222,7 +222,7 @@ public enum Formation {
         LEFT, CENTER, RIGHT
     }
 
-    public record Slot(String label, Position group, Side side, double x, double y) {
+    public record Slot(String label, Position group, Side side, double x, double y) implements java.io.Serializable {
         static Slot gk() {
             return new Slot("GK", Position.GK, Side.CENTER, 0.50, 0.92);
         }
