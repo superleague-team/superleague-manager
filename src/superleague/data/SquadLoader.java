@@ -56,9 +56,14 @@ public final class SquadLoader {
         if (Files.exists(nested)) {
             return nested;
         }
-        Path browser = Path.of("/app").resolve(DEFAULT_PATH);
-        if (Files.exists(browser)) {
-            return browser;
+        // Packaged game: data/ sits next to the jar (or next to out/ when run from the IDE).
+        try {
+            Path code = Path.of(SquadLoader.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            Path beside = code.getParent().resolve(DEFAULT_PATH);
+            if (Files.exists(beside)) {
+                return beside;
+            }
+        } catch (Exception ignored) {
         }
         return direct;
     }

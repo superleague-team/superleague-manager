@@ -27,6 +27,9 @@
 | --- | --- | --- |
 | **VS Code** | 이 폴더(`superleague`)를 열고 `F5` 또는 실행 및 디버그(Ctrl+Shift+D)에서 **게임 실행** | 코드를 고쳤을 때 (항상 최신 코드로 실행) |
 | **jar** | `java -jar SuperLeague.jar` | 미리 빌드된 게임만 실행할 때 |
+| **배포용 zip** | `SuperLeagueManager.zip` 압축 풀기 → `SuperLeagueManager.exe` 더블클릭 | Java가 없는 다른 사람에게 줄 때 (Windows 64비트) |
+
+배포용 zip 구조: `SuperLeagueManager.exe`(실행 파일) · `runtime/`(게임 전용 Java 21, 약 48MB) · `app/SuperLeagueManager.jar` · `app/data/players.csv`. 선수 데이터는 jar 옆 `data/players.csv`를 먼저 찾고, 없으면 실행한 폴더의 `data/players.csv`를 씁니다.
 
 VS Code에서 빨간 오류가 남아 있거나 실행이 안 되면: `Ctrl+Shift+P` → **Java: Clean Java Language Server Workspace** → Restart.
 
