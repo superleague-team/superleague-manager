@@ -91,13 +91,21 @@ final class SeasonReviewDialog extends JDialog {
                 hype.value(), hype.status(), h.get(from), hype.value(),
                 h.subList(from, h.size()).stream().mapToDouble(Double::doubleValue).min().orElse(0),
                 h.subList(from, h.size()).stream().mapToDouble(Double::doubleValue).max().orElse(0), hype.sponsors());
-        String[][] cards = {{"리그 타이틀", league}, {"우리 팀 타이틀", ours}, {"구단주 평가", owner},
-                {"팬 · 언론 평가", press.toString()}, {"리그 흥행", league2}};
+        String[][] cards = {{"리그 흥행", league2}, {"리그 타이틀", league}, {"우리 팀 타이틀", ours},
+                {"구단주 평가", owner}, {"팬 · 언론 평가", press.toString()}};
         for (int i = 0; i < cards.length; i++) {
             if (i > 0) {
                 right.add(javax.swing.Box.createVerticalStrut(10));
             }
-            JPanel card = Theme.card(cards[i][0], text(cards[i][1]));
+            javax.swing.JComponent content = text(cards[i][1]);
+            if (i == 0) {
+                JPanel withChart = new JPanel(new BorderLayout(0, 8));
+                withChart.setOpaque(false);
+                withChart.add(content, BorderLayout.NORTH);
+                withChart.add(new HypeChart(h.subList(from, h.size())), BorderLayout.CENTER);
+                content = withChart;
+            }
+            JPanel card = Theme.card(cards[i][0], content);
             card.setAlignmentX(LEFT_ALIGNMENT);
             card.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
             right.add(card);
@@ -107,7 +115,12 @@ final class SeasonReviewDialog extends JDialog {
         body.setBackground(Theme.BG);
         body.setBorder(BorderFactory.createEmptyBorder(14, 16, 8, 16));
         body.add(left);
-        body.add(right);
+        javax.swing.JScrollPane rightScroll = new javax.swing.JScrollPane(right);
+        rightScroll.setBorder(BorderFactory.createEmptyBorder());
+        rightScroll.getViewport().setOpaque(false);
+        rightScroll.setOpaque(false);
+        rightScroll.getVerticalScrollBar().setUnitIncrement(16);
+        body.add(rightScroll);
 
         JButton next = Theme.primaryButton("다음");
         next.addActionListener(e -> dispose());
