@@ -84,7 +84,7 @@ public final class Attributes {
         return new Section(title, names, values, marks);
     }
 
-    private static int mark(Role role, String name) {
+    public static int mark(Role role, String name) {
         String[][] keys = switch (role) {
             case GK -> new String[][]{{"반사 신경", "핸들링", "일대일", "공중볼 장악"}, {"집중력", "판단력", "의사소통", "킥", "민첩성"}};
             case CB -> new String[][]{{"일대일 마크", "태클", "헤더", "수비 위치 선정", "점프 거리"}, {"집중력", "예측력", "몸싸움", "침착성", "주력"}};
@@ -98,31 +98,54 @@ public final class Attributes {
         return java.util.Arrays.asList(keys[0]).contains(name) ? 2 : java.util.Arrays.asList(keys[1]).contains(name) ? 1 : 0;
     }
 
+    // Play style: the archetype whose key attributes this player is best at, within his position group.
+    private static final Object[][] STYLES = {
+            {Position.FW, "박스 안 마무리 전문가", new String[]{"골 결정력", "오프 더 볼", "침착성"}},
+            {Position.FW, "뒷공간을 파고드는 스피드스터", new String[]{"주력", "가속도", "드리블"}},
+            {Position.FW, "제공권을 장악하는 타깃맨", new String[]{"헤더", "점프 거리", "몸싸움"}},
+            {Position.FW, "동료를 살리는 연계형 공격수", new String[]{"패스", "시야", "퍼스트 터치"}},
+            {Position.MF, "경기를 조율하는 플레이메이커", new String[]{"패스", "시야", "판단력"}},
+            {Position.MF, "쉬지 않고 뛰는 박스 투 박스", new String[]{"활동량", "지구력", "태클"}},
+            {Position.MF, "번뜩이는 테크니션", new String[]{"드리블", "개인기", "천재성"}},
+            {Position.MF, "2선에서 터뜨리는 득점원", new String[]{"중거리 슛", "골 결정력", "오프 더 볼"}},
+            {Position.DF, "상대 공격수를 지우는 대인 수비수", new String[]{"태클", "일대일 마크", "수비 위치 선정"}},
+            {Position.DF, "공중을 지배하는 장신 수비수", new String[]{"헤더", "점프 거리", "몸싸움"}},
+            {Position.DF, "후방 빌드업의 시작점", new String[]{"패스", "침착성", "시야"}},
+            {Position.DF, "측면을 오르내리는 공격형 풀백", new String[]{"주력", "크로스", "활동량"}},
+            {Position.GK, "동물적 반사신경의 슈퍼 세이버", new String[]{"반사 신경", "일대일", "민첩성"}},
+            {Position.GK, "공중볼에 강한 골키퍼", new String[]{"공중볼 장악", "공중볼 처리", "점프 거리"}},
+            {Position.GK, "발밑이 좋은 스위퍼 키퍼", new String[]{"킥", "패스", "러싱 아웃 성향"}}};
+
+    public static String[] playStyle(Player p) {
+        String best = null;
+        String[] keys = null;
+        double top = -1;
+        for (Object[] st : STYLES) {
+            if (st[0] != p.position()) {
+                continue;
+            }
+            String[] names = (String[]) st[2];
+            double v = 0;
+            for (String n : names) {
+                v += p.detail(n);
+            }
+            if (v > top) {
+                top = v;
+                best = (String) st[1];
+                keys = names;
+            }
+        }
+        return new String[]{best, String.join(" · ", keys) + "이(가) 돋보입니다"};
+    }
+
     public static String[][] profile(Player p) {
         int ovr = p.rating();
-        int[] a = p.attributes();
         Random r = new Random(p.name().hashCode() * 17L + 3);
         String fame = ovr >= 185 ? "세계적으로 널리 알려짐" : ovr >= 172 ? "대륙에서 유명함" : ovr >= 158 ? "국내에서 유명함" : "지역에서 알려짐";
         String[] personalities = {"쉬지 않는 노력파", "전문가 정신", "모범적", "야심가", "결단력 있음", "균형 잡힌 성격", "냉철함", "열정적"};
         String personality = personalities[r.nextInt(personalities.length)];
         String grade = ovr >= 182 ? "엘리트" : ovr >= 168 ? "수준급" : ovr >= 150 ? "준수한" : "평범한";
         String media = (p.age() <= 21 && p.potential() - ovr >= 10 ? "촉망받는 " : grade + " ") + p.role().description();
-        int keeper = p.position() == Position.GK ? Math.max(1, Math.min(20, ovr / 10)) : 1 + r.nextInt(3);
-        String[] traitNames = {"폭발적인 스피드로 수비 뒷공간 침투", "먼 거리에서도 슈팅 시도", "킬러 패스를 자주 시도",
-                "현란한 개인기를 자주 시도", "적극적으로 태클", "몸싸움으로 공 지켜내기"};
-        int best = 0;
-        int second = 1;
-        for (int i = 0; i < a.length; i++) {
-            if (a[i] > a[best]) {
-                second = best;
-                best = i;
-            } else if (i != best && a[i] > a[second]) {
-                second = i;
-            }
-        }
-        String traits = p.position() == Position.GK ? "골문을 비우지 않음\n빠른 볼 배급"
-                : traitNames[best] + "\n" + traitNames[second];
-        return new String[][]{{"명성", fame}, {"잘 쓰는 발", p.foot().label()}, {"성격", personality},
-                {"언론 설명", media}, {"골키퍼 등급", String.valueOf(keeper)}, {"선수 특성", traits}};
+        return new String[][]{{"명성", fame}, {"잘 쓰는 발", p.foot().label()}, {"성격", personality}, {"언론 설명", media}};
     }
 }

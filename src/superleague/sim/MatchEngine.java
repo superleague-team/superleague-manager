@@ -87,7 +87,7 @@ public class MatchEngine {
     }
 
     public static double aerialFactor(Team attacker, Team defender) {
-        double diff = aerialSkill(attacker) - aerialSkill(defender);
+        double diff = aerialSkill(attacker) - aerialSkill(defender) + (setPieceTaker(attacker) - 150) / 10;
         double effect = 0.006 * diff * attacker.instructions().aerialWeight();
         return 1 + Math.max(-0.06, Math.min(0.06, effect));
     }
@@ -111,13 +111,20 @@ public class MatchEngine {
     }
 
     static double attackValue(Player p) {
-        return skill(p, "골 결정력", 25, "침착성", 10, "오프 더 볼", 15, "드리블", 10, "퍼스트 터치", 10,
-                "패스", 10, "시야", 10, "가속도", 5, "판단력", 5);
+        if (p.position() == superleague.model.Position.GK) {
+            return skill(p, "킥", 2, "스로잉", 1, "패스", 1, "퍼스트 터치", 1);
+        }
+        return skill(p, "골 결정력", 20, "침착성", 8, "오프 더 볼", 12, "드리블", 8, "퍼스트 터치", 8,
+                "패스", 8, "시야", 8, "가속도", 5, "판단력", 5, "개인기", 5, "중거리 슛", 5, "천재성", 5,
+                "민첩성", 2, "균형 감각", 1);
     }
 
     static double defenseValue(Player p) {
         if (p.position() == superleague.model.Position.GK) {
-            return skill(p, "반사 신경", 30, "핸들링", 20, "일대일", 20, "공중볼 장악", 15, "집중력", 15);
+            double keeper = skill(p, "반사 신경", 25, "핸들링", 15, "일대일", 15, "공중볼 장악", 10, "공중볼 처리", 10,
+                    "펀칭 성향", 5, "러싱 아웃 성향", 5, "의사소통", 5, "집중력", 10);
+            // Eccentric keepers gamble: very high eccentricity costs some reliability.
+            return keeper - Math.max(0, p.detail("괴팍함") - 120) * 0.1;
         }
         return skill(p, "태클", 20, "일대일 마크", 20, "수비 위치 선정", 20, "집중력", 10, "예측력", 10, "몸싸움", 10,
                 "주력", 5, "팀워크", 5);
@@ -131,7 +138,7 @@ public class MatchEngine {
                 case FW -> 1.0;
                 case MF -> 0.6;
                 case DF -> 0.2;
-                case GK -> 0;
+                case GK -> 0.1;
             };
             sum += w * attackValue(p);
             weight += w;
@@ -153,6 +160,19 @@ public class MatchEngine {
             weight += w;
         }
         return weight == 0 ? 1 : sum / weight;
+    }
+
+    // Best dead-ball specialist in the XI: delivery from corners, free kicks and long throws.
+    public static double setPieceTaker(Team t) {
+        return t.startingEleven().stream().filter(p -> p.position() != superleague.model.Position.GK)
+                .mapToDouble(p -> skill(p, "코너킥", 2, "프리킥", 2, "장거리 스로인", 1)).max().orElse(150);
+    }
+
+    // Natural fitness and balance protect a player; veterans get hurt more easily.
+    public static double injuryRisk(Player p) {
+        double body = skill(p, "타고난 체력", 2, "균형 감각", 1);
+        double risk = 1 + (137 - body) / 150 + Math.max(0, p.age() - 30) * 0.05;
+        return Math.max(0.6, Math.min(1.8, risk));
     }
 
     // Average heading/leap of the outfield XI, on roughly a centimetre scale like the old height-only measure.
@@ -214,7 +234,7 @@ public class MatchEngine {
             case DF -> 0.8;
             case GK -> 0.01;
         };
-        return positionWeight * skill(p, "골 결정력", 6, "침착성", 2, "오프 더 볼", 2) / 150.0;
+        return positionWeight * skill(p, "골 결정력", 6, "침착성", 2, "오프 더 볼", 2, "중거리 슛", 1, "천재성", 1) / 150.0;
     }
 
     private int poisson(double lambda) {

@@ -614,7 +614,7 @@ public class Season {
         team.changeMorale(randomRound(morale));
         for (Player p : team.squad()) {
             p.changeCondition(randomRound(condition));
-            if (injury > 0 && p.isAvailable() && random.nextDouble() < injury) {
+            if (injury > 0 && p.isAvailable() && random.nextDouble() < injury * MatchEngine.injuryRisk(p)) {
                 int rounds = 1 + random.nextInt(3);
                 p.injure(rounds);
                 news.add(String.format("%s 훈련 중 %s 선수가 부상을 입었습니다. (%d경기 결장)", formatDate(today), p.name(), rounds));
@@ -897,7 +897,7 @@ public class Season {
         int condition = randomRound((intensity.conditionDelta() + team.teamTraining().condition) * weeks);
         for (Player p : team.squad()) {
             p.changeCondition(condition);
-            if (p.isAvailable() && random.nextDouble() < intensity.injuryChance() * weeks) {
+            if (p.isAvailable() && random.nextDouble() < intensity.injuryChance() * weeks * MatchEngine.injuryRisk(p)) {
                 int rounds = 1 + random.nextInt(4);
                 p.injure(rounds);
                 if (team == userTeam) {
@@ -924,6 +924,11 @@ public class Season {
         }
         if (delta < 0 && team.managerStyle() == superleague.model.ManagerStyle.MOTIVATOR) {
             delta = (int) Math.round(delta * 0.6);
+        }
+        if (delta < 0) {
+            // A strong dressing-room leader softens the blow of a bad result.
+            double leader = team.startingEleven().stream().mapToDouble(p -> p.detail("리더십")).max().orElse(100);
+            delta = (int) Math.round(delta * Math.max(0.6, 1 - (leader - 140) / 150));
         }
         team.changeMorale(delta);
     }

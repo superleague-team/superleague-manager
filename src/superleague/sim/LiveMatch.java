@@ -55,7 +55,10 @@ public final class LiveMatch {
             windowsUsed.put(t, 0);
             startSetup.put(t, t.saveSetup());
             for (Player p : xi) {
-                if (p != null && random.nextDouble() < INJURY_CHANCE) {
+                // Fragile, tired or reckless (aggression) players get hurt more.
+                double risk = p == null ? 0 : INJURY_CHANCE * MatchEngine.injuryRisk(p)
+                        * (1 + Math.max(0, 80 - p.condition()) / 100.0) * (1 + (p.detail("적극성") - 150) / 600);
+                if (p != null && random.nextDouble() < risk) {
                     moments.add(new Moment(10 * (3 + random.nextInt(86)), t, p));
                 }
             }

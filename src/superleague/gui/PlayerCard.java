@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridLayout;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -57,50 +56,38 @@ final class PlayerCard extends JDialog {
                 "체력 " + p.condition() + "%", "출전 " + p.appearances() + " · 골 " + p.goals(),
                 p.isAvailable() ? "출전 가능" : "부상 " + p.injuredRounds() + "경기", "개인 훈련: " + p.trainingLabel()));
 
-        Attributes.Section[] sections = Attributes.sections(p);
-        JPanel grid = new JPanel(new GridLayout(1, sections.length + 1, 18, 0));
-        grid.setBackground(new Color(0xFAFAFC));
-        grid.setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
-        for (Attributes.Section sec : sections) {
-            JPanel col = new JPanel(new GridLayout(15, 1, 0, 2));
-            col.setOpaque(false);
-            col.add(Theme.label(sec.title(), Font.BOLD, 13, Theme.MUTED));
-            for (int i = 0; i < sec.names().length; i++) {
-                col.add(statLine(sec.names()[i], String.valueOf(sec.values()[i]), statColor(sec.values()[i]), sec.marks()[i]));
-            }
-            if (sec.title().equals("신체")) {
-                col.add(new JLabel());
-                col.add(statLine("신장", p.height() + " cm", Theme.TEXT, 0));
-                col.add(statLine("체중", p.weight() + " kg", Theme.TEXT, 0));
-            }
-            grid.add(col);
-        }
-        JPanel info = new JPanel();
-        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
-        info.setOpaque(false);
-        for (String[] item : Attributes.profile(p)) {
-            JLabel k = Theme.label(item[0], Font.PLAIN, 12, Theme.MUTED);
-            JLabel v = Theme.label("<html>" + item[1].replace("\n", "<br>") + "</html>", Font.BOLD, 13, Theme.TEXT);
-            k.setAlignmentX(LEFT_ALIGNMENT);
-            v.setAlignmentX(LEFT_ALIGNMENT);
-            info.add(k);
-            info.add(Box.createVerticalStrut(2));
-            info.add(v);
-            info.add(Box.createVerticalStrut(10));
-        }
-        grid.add(info);
+        String[] style = Attributes.playStyle(p);
+        String[][] profile = Attributes.profile(p);
+        JPanel styleBox = new JPanel(new BorderLayout(0, 4));
+        styleBox.setBackground(Theme.ACCENT_SOFT);
+        styleBox.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 4, 0, 0, Theme.ACCENT),
+                BorderFactory.createEmptyBorder(10, 14, 10, 14)));
+        styleBox.add(Theme.label("플레이 스타일 · " + style[0], Font.BOLD, 17, Theme.TEXT), BorderLayout.NORTH);
+        styleBox.add(Theme.label(String.format("%s   |   %s · %s · %s", style[1], profile[0][1], profile[2][1], profile[3][1]),
+                Font.PLAIN, 13, Theme.MUTED), BorderLayout.CENTER);
+        styleBox.setAlignmentX(LEFT_ALIGNMENT);
+        head.add(Box.createVerticalStrut(14));
+        head.add(styleBox);
+
+        JPanel grid = new JPanel(new BorderLayout());
+        grid.setBackground(Theme.BG);
+        grid.setBorder(BorderFactory.createEmptyBorder(16, 24, 12, 24));
+        grid.add(new GroupsView(p), BorderLayout.CENTER);
+        javax.swing.JScrollPane gridScroll = new javax.swing.JScrollPane(grid);
+        gridScroll.setBorder(BorderFactory.createEmptyBorder());
+        gridScroll.getVerticalScrollBar().setUnitIncrement(16);
 
         JButton close = Theme.primaryButton("닫기");
         close.addActionListener(e -> dispose());
         JPanel foot = new JPanel(new BorderLayout());
-        foot.setBackground(new Color(0xFAFAFC));
+        foot.setBackground(Theme.BG);
         foot.setBorder(BorderFactory.createEmptyBorder(0, 36, 18, 36));
-        foot.add(Theme.label("세부 능력 1~20 · 초록 줄 = 이 포지션 핵심 능력, 파란 줄 = 중요 능력",
+        foot.add(Theme.label("세부 능력 1~20, 경기에서 쓰이는 곳별로 묶음 · ● 이 포지션 핵심 능력 · 묶음 점수 = 평균",
                 Font.PLAIN, 11, Theme.MUTED), BorderLayout.WEST);
         foot.add(close, BorderLayout.EAST);
 
         JPanel body = new JPanel(new BorderLayout());
-                body.add(grid, BorderLayout.CENTER);
+        body.add(gridScroll, BorderLayout.CENTER);
         body.add(foot, BorderLayout.SOUTH);
 
         JPanel root = new JPanel(new BorderLayout());
@@ -109,7 +96,8 @@ final class PlayerCard extends JDialog {
         setContentPane(root);
         getRootPane().setDefaultButton(close);
         pack();
-        setSize(Math.max(getWidth(), 1000), getHeight());
+        // Small screens: the attribute groups scroll instead of the card running off the bottom.
+        setSize(Math.max(getWidth(), 1000), Math.min(getHeight(), java.awt.Toolkit.getDefaultToolkit().getScreenSize().height - 60));
         setResizable(false);
         setLocationRelativeTo(parent);
     }
@@ -120,24 +108,101 @@ final class PlayerCard extends JDialog {
         }
     }
 
-    private static final Color KEY_ROW = new Color(0xE3F1E6);
-    private static final Color GOOD_ROW = new Color(0xE3EAF6);
+    // Attributes grouped by where the match engine uses them.
+    private static final Object[][] FIELD_GROUPS = {
+            {"득점력", "누가 골을 넣나", new String[]{"골 결정력", "침착성", "오프 더 볼", "중거리 슛", "천재성"}},
+            {"공격 기여", "팀 공격력", new String[]{"드리블", "퍼스트 터치", "패스", "시야", "개인기", "가속도", "판단력", "민첩성"}},
+            {"수비 기여", "팀 수비력", new String[]{"태클", "일대일 마크", "수비 위치 선정", "집중력", "예측력", "몸싸움", "주력", "팀워크"}},
+            {"공중·세트피스", "공중볼·세트피스 득점", new String[]{"헤더", "점프 거리", "코너킥", "프리킥", "장거리 스로인", "크로스"}},
+            {"체력·내구성", "체력 소모·부상 위험", new String[]{"지구력", "타고난 체력", "활동량", "균형 감각"}},
+            {"멘탈", "사기·카드·승부차기", new String[]{"리더십", "적극성", "승부욕", "대담성", "페널티킥"}}};
+    private static final Object[][] KEEPER_GROUPS = {
+            {"선방", "팀 수비력", new String[]{"반사 신경", "핸들링", "일대일", "집중력", "민첩성"}},
+            {"공중볼", "팀 수비력", new String[]{"공중볼 장악", "공중볼 처리", "펀칭 성향", "점프 거리"}},
+            {"빌드업", "팀 공격력", new String[]{"킥", "스로잉", "패스", "퍼스트 터치"}},
+            {"위치·판단", "팀 수비력", new String[]{"러싱 아웃 성향", "의사소통", "예측력", "판단력", "괴팍함"}},
+            {"체력·내구성", "부상 위험", new String[]{"지구력", "타고난 체력", "균형 감각"}},
+            {"멘탈", "사기·승부차기", new String[]{"리더십", "침착성", "대담성", "승부욕"}}};
 
-    private static Color statColor(int v) {
-        return v >= 16 ? new Color(0x15803D) : v >= 11 ? new Color(0xB45309) : new Color(0x6B7280);
+    private static Color grade(double v) {
+        return v >= 16 ? new Color(0x16A34A) : v >= 13 ? new Color(0x2563EB) : v >= 10 ? new Color(0xD97706) : new Color(0xDC2626);
     }
 
-    private static JPanel statLine(String name, String value, Color color, int mark) {
-        JPanel line = new JPanel(new BorderLayout());
-        line.setOpaque(mark > 0);
-        line.setBackground(mark == 2 ? KEY_ROW : GOOD_ROW);
-        line.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 3, 0, 0, mark == 2 ? new Color(0x16A34A) : mark == 1 ? new Color(0x2563EB)
-                        : new Color(0, 0, 0, 0)),
-                BorderFactory.createEmptyBorder(0, 8, 0, 8)));
-        line.add(Theme.label(name, Font.PLAIN, 14, Theme.TEXT), BorderLayout.WEST);
-        line.add(Theme.label(value, Font.BOLD, 14, color), BorderLayout.EAST);
-        return line;
+    private static final class GroupsView extends javax.swing.JComponent {
+        private static final int ROW = 21;
+        private final Player p;
+        private final Object[][] groups;
+
+        GroupsView(Player p) {
+            this.p = p;
+            this.groups = p.position() == superleague.model.Position.GK ? KEEPER_GROUPS : FIELD_GROUPS;
+            int[] h = new int[2];
+            for (int i = 0; i < groups.length; i++) {
+                h[i % 2] += boxHeight(i) + 12;
+            }
+            setPreferredSize(new java.awt.Dimension(940, Math.max(h[0], h[1])));
+        }
+
+        private int boxHeight(int i) {
+            return 36 + ((String[]) groups[i][2]).length * ROW;
+        }
+
+        @Override
+        protected void paintComponent(java.awt.Graphics g0) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) g0.create();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            int colW = (getWidth() - 16) / 2;
+            int[] ys = {0, 0};
+            for (int gi = 0; gi < groups.length; gi++) {
+                String[] names = (String[]) groups[gi][2];
+                int col = gi % 2;
+                int x = col * (colW + 16);
+                int y = ys[col];
+                int h = boxHeight(gi);
+                double avg = 0;
+                for (String n : names) {
+                    avg += Math.round(p.detail(n) / 10);
+                }
+                avg /= names.length;
+                g.setColor(Theme.CARD);
+                g.fillRoundRect(x, y, colW, h, 14, 14);
+                g.setColor(Theme.BORDER);
+                g.drawRoundRect(x, y, colW - 1, h - 1, 14, 14);
+                g.setColor(grade(avg));
+                g.fillRoundRect(x, y, 6, h, 6, 6);
+                g.setFont(Theme.font(Font.BOLD, 15));
+                g.setColor(Theme.TEXT);
+                g.drawString((String) groups[gi][0], x + 16, y + 23);
+                int tw = g.getFontMetrics().stringWidth((String) groups[gi][0]);
+                g.setFont(Theme.font(Font.PLAIN, 11));
+                g.setColor(Theme.MUTED);
+                g.drawString("\u2192 " + groups[gi][1], x + 26 + tw, y + 23);
+                g.setFont(Theme.font(Font.BOLD, 15));
+                g.setColor(grade(avg));
+                String score = String.format("%.1f", avg);
+                g.drawString(score, x + colW - 16 - g.getFontMetrics().stringWidth(score), y + 23);
+                int barX = x + 150;
+                int barW = colW - 210;
+                int yy = y + 36;
+                for (String n : names) {
+                    int v = (int) Math.round(p.detail(n) / 10);
+                    boolean key = Attributes.mark(p.role(), n) == 2;
+                    g.setFont(Theme.font(key ? Font.BOLD : Font.PLAIN, 13));
+                    g.setColor(Theme.TEXT);
+                    g.drawString((key ? "\u25CF " : "") + n, x + 16, yy + 12);
+                    g.setColor(Theme.TRACK);
+                    g.fillRoundRect(barX, yy + 3, barW, 10, 10, 10);
+                    g.setColor(grade(v));
+                    g.fillRoundRect(barX, yy + 3, barW * Math.min(20, v) / 20, 10, 10, 10);
+                    g.setFont(Theme.font(Font.BOLD, 13));
+                    g.drawString(String.valueOf(v), barX + barW + 14, yy + 13);
+                    yy += ROW;
+                }
+                ys[col] += h + 12;
+            }
+            g.dispose();
+        }
     }
 
     static Color colorFor(int v) {
