@@ -96,12 +96,9 @@ class StartPanel extends JPanel {
             chosenSwatch = s;
             chosenKit = s.kit == Kits.preset(team.name()) ? null : s.kit;
             colorRow.repaint();
+            cards.get(selected).repaint();
         };
-        Swatch def = new Swatch(Kits.preset(team.name()), "구단 기본 유니폼", s -> {
-            chosenSwatch = s;
-            chosenKit = null;
-            colorRow.repaint();
-        });
+        Swatch def = new Swatch(Kits.preset(team.name()), "구단 기본 유니폼", pick);
         colorRow.add(def);
         colorRow.add(Theme.label("|", Font.PLAIN, 13, Theme.BORDER_STRONG));
         for (int rgb : Kits.PALETTE) {
@@ -146,6 +143,9 @@ class StartPanel extends JPanel {
             grid.add(card);
         }
         add(grid, BorderLayout.CENTER);
+        // Start with focus on the panel itself, not silently on the first team card.
+        setFocusable(true);
+        javax.swing.SwingUtilities.invokeLater(this::requestFocusInWindow);
 
         JPanel footer = new JPanel(new BorderLayout());
         footer.setBackground(Theme.CARD);
@@ -154,7 +154,10 @@ class StartPanel extends JPanel {
                 BorderFactory.createEmptyBorder(14, 32, 14, 32)));
         footer.add(selectionLabel, BorderLayout.WEST);
         colorRow.setOpaque(false);
-        colorRow.setVisible(false);
+        // Reserve the row from the start so picking a team doesn't shove the card grid up.
+        JLabel hint = Theme.label("구단을 고르면 팀 색깔을 바꿀 수 있습니다.", Font.PLAIN, 13, Theme.MUTED);
+        hint.setPreferredSize(new Dimension(hint.getPreferredSize().width, 30));
+        colorRow.add(hint);
         colorRow.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
         footer.add(colorRow, BorderLayout.NORTH);
 
@@ -223,7 +226,8 @@ class StartPanel extends JPanel {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = Widgets.smooth(g);
-                PitchView.drawKitDot(g2, getWidth() / 2, getHeight() / 2 - 1, 9, kit);
+                PitchView.drawKitDot(g2, getWidth() / 2, getHeight() / 2 - 1, 9,
+                        index == selected && chosenKit != null ? chosenKit : kit);
                 g2.dispose();
             }
         };
@@ -305,5 +309,7 @@ class StartPanel extends JPanel {
         if (previous != index) {
             buildColorRow(team);
         }
+        // Keep keyboard focus on the chosen card so no other card keeps a stray focus outline.
+        cards.get(index).requestFocusInWindow();
     }
 }
