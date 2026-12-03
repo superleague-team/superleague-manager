@@ -6,6 +6,8 @@ import superleague.model.Player;
 import superleague.model.Team;
 
 public class RandomEvents implements java.io.Serializable {
+    // Pinned so code edits do not invalidate save files.
+    private static final long serialVersionUID = 3998753193381693318L;
     private static final double EVENT_CHANCE = 0.15;
 
     private final Random random;
@@ -21,7 +23,8 @@ public class RandomEvents implements java.io.Serializable {
         switch (random.nextInt(6)) {
             case 0 -> {
                 team.changeMorale(6);
-                return "주장이 선수단 미팅을 주도했습니다. (사기 +6)";
+                Player c = team.captain(0);
+                return (c == null ? "주장" : "주장 " + c.name()) + "이(가) 선수단 미팅을 주도했습니다. (사기 +6)";
             }
             case 1 -> {
                 team.changeMorale(-6);

@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 public class Team implements java.io.Serializable {
+    // Pinned so code edits do not invalidate save files.
+    private static final long serialVersionUID = -446997901791220836L;
     public static final int MAX_FACILITY = 5;
 
     private final String name;
@@ -60,12 +62,67 @@ public class Team implements java.io.Serializable {
         return squad;
     }
 
+    // Slot 0 = captain, 1·2 = vice-captains. Null in saves made before captains existed, so filled on first use.
+    private Player[] captains;
+
+    public Player captain(int slot) {
+        ensureCaptains();
+        return captains[slot];
+    }
+
+    // Picking someone already in another slot swaps the two.
+    public void setCaptain(int slot, Player p) {
+        ensureCaptains();
+        for (int i = 0; i < captains.length; i++) {
+            if (i != slot && captains[i] == p && p != null) {
+                captains[i] = captains[slot];
+            }
+        }
+        captains[slot] = p;
+    }
+
+    // Who wears the armband today: the captain, else the first vice-captain on the pitch.
+    public Player armband() {
+        ensureCaptains();
+        List<Player> xi = startingEleven();
+        for (Player c : captains) {
+            if (c != null && c.isAvailable() && xi.contains(c)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    public void autoCaptains() {
+        List<Player> leaders = squad.stream()
+                .sorted(java.util.Comparator.comparingDouble((Player p) -> -p.detail("리더십"))
+                        .thenComparing(java.util.Comparator.comparingInt(Player::rating).reversed()))
+                .limit(3).toList();
+        captains = new Player[3];
+        for (int i = 0; i < leaders.size(); i++) {
+            captains[i] = leaders.get(i);
+        }
+    }
+
+    private void ensureCaptains() {
+        if (captains == null) {
+            autoCaptains();
+        }
+    }
+
     public void addPlayer(Player player) {
         squad.add(player);
     }
 
     public void removePlayer(Player player) {
         squad.remove(player);
+        if (captains != null) {
+            for (int i = 0; i < captains.length; i++) {
+                if (captains[i] == player) {
+                    captains[i] = null;
+                }
+            }
+        }
         for (int i = 0; i < lineup.length; i++) {
             if (lineup[i] == player) {
                 lineup[i] = null;

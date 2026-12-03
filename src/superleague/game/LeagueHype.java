@@ -9,6 +9,8 @@ import superleague.sim.MatchResult;
 
 // League-wide popularity. Every round the whole league's matches move it; if it stays too low the league collapses.
 public final class LeagueHype implements java.io.Serializable {
+    // Pinned so code edits do not invalidate save files.
+    private static final long serialVersionUID = -6813352166194726244L;
     // ---- Tuning: all balance numbers live here ----
     public static final double START = 70;
     public static final double DECAY = 2.0;
@@ -51,6 +53,10 @@ public final class LeagueHype implements java.io.Serializable {
     private boolean inCrisis;
     private boolean collapsed;
     private final List<Double> history = new ArrayList<>(List.of(START));
+    // Season-long hype contribution per club and "hype goals" per player; null in saves made before awards existed.
+    private java.util.Map<Team, Double> contribution;
+    private java.util.Map<superleague.model.Player, Integer> hypeGoals;
+    private int userGuardians;
 
     public record Update(double before, double after, List<String> reasons, List<String> alerts, boolean sponsorJoined) {
     }
@@ -81,6 +87,7 @@ public final class LeagueHype implements java.io.Serializable {
             if (margin <= 1 && lastGoalMinute(r) >= LATE_MINUTE) {
                 drama++;
             }
+            credit(r);
         }
         List<String> reasons = new ArrayList<>();
         reasons.add(String.format("높은 기대치 %+.1f", -DECAY));
@@ -165,6 +172,52 @@ public final class LeagueHype implements java.io.Serializable {
 
     public void newSeason() {
         sponsorsThisSeason = 0;
+        contribution().clear();
+        hypeGoals().clear();
+    }
+
+    // Same rules as the league-wide change, credited to both clubs; goals in crowd-pleasing games count for the scorer.
+    private void credit(MatchResult r) {
+        int margin = Math.abs(r.homeGoals() - r.awayGoals());
+        int goals = r.homeGoals() + r.awayGoals();
+        double m = goals == 0 ? GOALLESS : margin <= 1 ? CLOSE_GAME : 0;
+        m += margin >= ROUT_MARGIN ? ROUT : 0;
+        m += goals >= GOAL_FEST_GOALS ? GOAL_FEST : 0;
+        m += margin <= 1 && lastGoalMinute(r) >= LATE_MINUTE ? LATE_DRAMA : 0;
+        contribution().merge(r.fixture().home(), m, Double::sum);
+        contribution().merge(r.fixture().away(), m, Double::sum);
+        for (MatchEvent e : r.events()) {
+            if (e.type() != MatchEvent.Type.GOAL || e.ownGoal() || e.player() == null) {
+                continue;
+            }
+            int lead = e.side() == MatchEvent.Side.HOME ? e.homeScore() - e.awayScore() : e.awayScore() - e.homeScore();
+            int points = (m > 0 ? 1 : 0) + (e.minute() >= LATE_MINUTE && (lead == 0 || lead == 1) ? 1 : 0);
+            if (points > 0) {
+                hypeGoals().merge(e.player(), points, Integer::sum);
+            }
+        }
+    }
+
+    public java.util.Map<Team, Double> contribution() {
+        if (contribution == null) {
+            contribution = new java.util.HashMap<>();
+        }
+        return contribution;
+    }
+
+    public java.util.Map<superleague.model.Player, Integer> hypeGoals() {
+        if (hypeGoals == null) {
+            hypeGoals = new java.util.HashMap<>();
+        }
+        return hypeGoals;
+    }
+
+    public int userGuardians() {
+        return userGuardians;
+    }
+
+    public void guardianAwarded() {
+        userGuardians++;
     }
 
     public boolean crowdDrop() {

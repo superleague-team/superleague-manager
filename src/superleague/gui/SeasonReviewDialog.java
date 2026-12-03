@@ -91,7 +91,21 @@ final class SeasonReviewDialog extends JDialog {
                 hype.value(), hype.status(), h.get(from), hype.value(),
                 h.subList(from, h.size()).stream().mapToDouble(Double::doubleValue).min().orElse(0),
                 h.subList(from, h.size()).stream().mapToDouble(Double::doubleValue).max().orElse(0), hype.sponsors());
-        String[][] cards = {{"리그 흥행", league2}, {"리그 타이틀", league}, {"우리 팀 타이틀", ours},
+        Season.Awards aw = season.awards();
+        String honours = String.format("<html>"
+                        + "<b>리그의 수호자</b> &nbsp;%s 감독 <font color='#64748B'>(%s)</font> &nbsp;<font color='#2563EB'>흥행 기여 %+.1f</font>%s<br>"
+                        + "<b>올해의 흥행 선수</b> &nbsp;%s<br>"
+                        + "<b>올해의 감독</b> &nbsp;%s 감독 <font color='#64748B'>(%s)</font> &nbsp;<font color='#2563EB'>목표 %s · 결과 %s</font>%s<br>"
+                        + "<font color='#64748B'>수호자: 접전·막판 드라마·골 잔치로 리그 흥행을 가장 많이 끌어올린 구단의 감독<br>"
+                        + "흥행 선수: 흥행 경기에서 넣은 골 + 80분 이후 동점·역전골</font></html>",
+                season.managerOf(aw.guardian()), aw.guardian().name(), aw.guardianScore(),
+                aw.guardian() == user ? " &nbsp;<b><font color='#D97706'>우리 팀! 사기 +" + Season.GUARDIAN_MORALE + "</font></b>" : "",
+                aw.hypePlayer() == null ? "-" : aw.hypePlayer().name() + " <font color='#64748B'>(" + season.teamOf(aw.hypePlayer()).name()
+                        + ")</font> &nbsp;<font color='#2563EB'>흥행 골 " + aw.hypeGoals() + " · 시즌 " + aw.hypePlayer().goals() + "골</font>",
+                season.managerOf(aw.managerOfYear()), aw.managerOfYear().name(), aw.managerOfYear().tier().targetLabel(),
+                season.positionLabel(aw.managerOfYear()),
+                aw.managerOfYear() == user ? " &nbsp;<b><font color='#D97706'>우리 팀!</font></b>" : "");
+        String[][] cards = {{"리그 흥행", league2}, {"리그 시상", honours}, {"리그 타이틀", league}, {"우리 팀 타이틀", ours},
                 {"구단주 평가", owner}, {"팬 · 언론 평가", press.toString()}};
         for (int i = 0; i < cards.length; i++) {
             if (i > 0) {

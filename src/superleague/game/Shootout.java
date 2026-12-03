@@ -9,6 +9,8 @@ import superleague.model.Position;
 import superleague.model.Team;
 
 public final class Shootout implements java.io.Serializable {
+    // Pinned so code edits do not invalidate save files.
+    private static final long serialVersionUID = 8575113292811969144L;
     public record Kick(Team team, Player taker, boolean scored, String text, int firstScore, int secondScore)
             implements java.io.Serializable {
     }

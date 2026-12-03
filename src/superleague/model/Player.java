@@ -3,6 +3,8 @@ package superleague.model;
 import java.util.List;
 
 public class Player implements java.io.Serializable {
+    // Pinned so code edits do not invalidate save files.
+    private static final long serialVersionUID = 6125093074831971841L;
     private final String name;
     private int age;
     private final Position position;

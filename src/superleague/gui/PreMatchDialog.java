@@ -81,6 +81,13 @@ final class PreMatchDialog extends JDialog {
         cancel.addActionListener(e -> dispose());
         JButton tactics = Theme.secondaryButton("전술 조정");
         tactics.addActionListener(e -> openTactics());
+        JButton scout = Theme.secondaryButton("상대 팀 정보");
+        scout.addActionListener(e -> {
+            superleague.sim.Fixture f = season.nextUserFixture();
+            if (f != null) {
+                TeamInfoDialog.show(this, season, f.opponentOf(team));
+            }
+        });
         JButton go = Theme.primaryButton("킥오프  ▶");
         go.addActionListener(e -> {
             int empty = 11 - team.startingEleven().size();
@@ -104,6 +111,7 @@ final class PreMatchDialog extends JDialog {
         JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         footer.setOpaque(false);
         footer.add(cancel);
+        footer.add(scout);
         footer.add(tactics);
         footer.add(go);
 

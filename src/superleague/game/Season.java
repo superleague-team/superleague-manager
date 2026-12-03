@@ -22,9 +22,12 @@ import superleague.sim.MatchResult;
 import superleague.sim.ScheduleGenerator;
 
 public class Season implements java.io.Serializable {
+    // Pinned so code edits do not invalidate save files.
+    private static final long serialVersionUID = 2879155164499066771L;
     public static final int REGULAR_ROUNDS = 27;
     public static final int TOTAL_ROUNDS = 34;
     public static final int MID_SEASON_ROUND = 14;
+    public static final int GUARDIAN_MORALE = 5;
     public static final int MAX_SEASONS = 5;
     public static final int OWNER_INTERVAL = 3;
 
@@ -258,6 +261,36 @@ public class Season implements java.io.Serializable {
                 + (p.rating() - 150) * 0.15 + Math.max(0, 10 - rank) * 1.2;
     }
 
+    // Fictional names for AI clubs, by the club's fixed slot in the league list.
+    private static final String[] AI_MANAGERS = {"카를로스 베가", "토마스 렌", "마르코 빌라", "한스 크뤼거", "앙리 뒤발",
+            "루이스 오르티스", "에런 콜", "파울로 세라", "얀 데브리스", "미겔 로하스", "스테판 브로", "다니엘 페레스",
+            "로베르토 칸티", "피터 홀름", "알렉스 모로", "줄리안 레이", "세르지오 담", "니코 할버"};
+
+    public String managerOf(Team t) {
+        if (t.managerName() != null && !t.managerName().isBlank()) {
+            return t.managerName();
+        }
+        return AI_MANAGERS[Math.floorMod(teams.indexOf(t), AI_MANAGERS.length)];
+    }
+
+    public record Awards(Team guardian, double guardianScore, Player hypePlayer, int hypeGoals, Team managerOfYear) {
+    }
+
+    // Season-end honours. Pure: safe to call from the review screen before closeSeason applies the effects.
+    public Awards awards() {
+        java.util.Map<Team, Double> c = hype.contribution();
+        Team guardian = teams.stream().max(Comparator.<Team>comparingDouble(t -> c.getOrDefault(t, 0.0))
+                .thenComparing(t -> -rankOf(t))).orElseThrow();
+        java.util.Map<Player, Integer> g = hype.hypeGoals();
+        Player star = g.entrySet().stream().filter(e -> teamOf(e.getKey()) != null)
+                .max(java.util.Map.Entry.<Player, Integer>comparingByValue()
+                        .thenComparing(e -> e.getKey().goals()))
+                .map(java.util.Map.Entry::getKey).orElse(null);
+        Team boss = teams.stream().max(Comparator.<Team>comparingInt(t -> t.tier().targetRank() - rankOf(t))
+                .thenComparing(t -> -rankOf(t))).orElseThrow();
+        return new Awards(guardian, c.getOrDefault(guardian, 0.0), star, star == null ? 0 : g.get(star), boss);
+    }
+
     public Player best(java.util.Collection<Player> pool, java.util.function.ToDoubleFunction<Player> score) {
         return pool.stream().filter(p -> p.appearances() > 0)
                 .max(Comparator.comparingDouble(score).thenComparingInt(Player::rating)).orElse(null);
@@ -318,8 +351,18 @@ public class Season implements java.io.Serializable {
         if (rank <= userTeam.tier().targetRank()) {
             targetsMet++;
         }
-        career.add(String.format("%s · %s · 조별 승점 %d · %d승 %d무 %d패 · 득점왕 %s(%d골)", seasonLabel(), positionLabel(userTeam), userTeam.points(), userTeam.won(), userTeam.drawn(), userTeam.lost(),
-                topScorer.name(), topScorer.goals()));
+        Awards awards = awards();
+        String honours = "";
+        if (awards.guardian() == userTeam) {
+            hype.guardianAwarded();
+            userTeam.changeMorale(GUARDIAN_MORALE);
+            honours += " · 리그의 수호자";
+        }
+        if (awards.managerOfYear() == userTeam) {
+            honours += " · 올해의 감독";
+        }
+        career.add(String.format("%s · %s · 조별 승점 %d · %d승 %d무 %d패 · 득점왕 %s(%d골)%s", seasonLabel(), positionLabel(userTeam), userTeam.points(), userTeam.won(), userTeam.drawn(), userTeam.lost(),
+                topScorer.name(), topScorer.goals(), honours));
     }
 
     public List<String> startNextSeason() {
@@ -926,9 +969,10 @@ public class Season implements java.io.Serializable {
             delta = (int) Math.round(delta * 0.6);
         }
         if (delta < 0) {
-            // A strong dressing-room leader softens the blow of a bad result.
-            double leader = team.startingEleven().stream().mapToDouble(p -> p.detail("리더십")).max().orElse(100);
-            delta = (int) Math.round(delta * Math.max(0.6, 1 - (leader - 140) / 150));
+            // The armband wearer's leadership softens (or, if weak, sharpens) the blow; nobody on the pitch: no effect.
+            Player leader = team.armband();
+            double factor = leader == null ? 1 : Math.max(0.6, Math.min(1.2, 1 - (leader.detail("리더십") - 140) / 150));
+            delta = (int) Math.round(delta * factor);
         }
         team.changeMorale(delta);
     }

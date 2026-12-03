@@ -8,6 +8,8 @@ import superleague.model.TacticalRole;
 import superleague.model.Team;
 
 public class MatchEngine implements java.io.Serializable {
+    // Pinned so code edits do not invalidate save files.
+    private static final long serialVersionUID = 1448262968980630530L;
     private static final double BASE_GOALS = 1.35;
     private static final double STRENGTH_EXPONENT = 2.5;
     private static final double HOME_ADVANTAGE = 1.04;

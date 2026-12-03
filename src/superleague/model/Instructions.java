@@ -1,6 +1,8 @@
 package superleague.model;
 
 public class Instructions implements java.io.Serializable {
+    // Pinned so code edits do not invalidate save files.
+    private static final long serialVersionUID = 1179354872544134538L;
     public static final int MIN = 1;
     public static final int MAX = 5;
     public static final int MID = 3;

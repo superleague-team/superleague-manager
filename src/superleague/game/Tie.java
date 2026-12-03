@@ -6,6 +6,8 @@ import superleague.model.Team;
 import superleague.sim.MatchResult;
 
 public final class Tie implements java.io.Serializable {
+    // Pinned so code edits do not invalidate save files.
+    private static final long serialVersionUID = 3707441337972056542L;
     public final Stage stage;
     public final Team first;
     public final Team second;

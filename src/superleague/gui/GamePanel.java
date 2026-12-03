@@ -16,6 +16,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -75,6 +76,9 @@ class GamePanel extends JPanel {
     private final JButton autoButton = Theme.secondaryButton("시즌 끝까지 자동 진행");
     private String lastResultLine;
     private boolean gameOver;
+    @SuppressWarnings("unchecked")
+    private final JComboBox<Player>[] captainBoxes = new JComboBox[3];
+    private boolean syncingCaptains;
     private final JButton toMatchButton = Theme.secondaryButton("경기일까지  ▶▶");
 
     private final JTabbedPane tabs = new JTabbedPane();
@@ -472,6 +476,17 @@ class GamePanel extends JPanel {
         JTable standings = Tables.table(standingsModel,
                 row -> row < standingsSnapshot.size() && standingsSnapshot.get(row) == team, 1);
         Tables.widths(standings, 44, 170, 44, 44, 36, 36, 36, 44, 44, 44, 48, 90);
+        standings.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        standings.setToolTipText("구단을 누르면 감독과 선수단을 볼 수 있습니다.");
+        standings.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                int row = standings.rowAtPoint(e.getPoint());
+                if (row >= 0 && row < standingsSnapshot.size() && standingsSnapshot.get(row) != null) {
+                    TeamInfoDialog.show(GamePanel.this, season, standingsSnapshot.get(row));
+                }
+            }
+        });
         bracket.setVerticalAlignment(JLabel.TOP);
         bracket.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
         JPanel standingsTab = new JPanel(new BorderLayout(0, 8));
@@ -503,8 +518,43 @@ class GamePanel extends JPanel {
                 }
             }
         });
-        Tables.widths(squad, 84, 150, 40, 80, 40, 50, 50, 40, 40, 40, 50, 40, 40, 70);
-        tabs.addTab("선수단", Tables.scroll(squad));
+        Tables.widths(squad, 84, 190, 40, 80, 40, 50, 50, 40, 40, 40, 50, 40, 40, 70);
+        JPanel captainRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        captainRow.setOpaque(false);
+        captainRow.add(Theme.label("주장단", Font.BOLD, 13, Theme.TEXT));
+        String[] titles = {"주장", "부주장", "부주장"};
+        for (int i = 0; i < captainBoxes.length; i++) {
+            int slot = i;
+            JComboBox<Player> box = captainBoxes[i] = new JComboBox<>();
+            box.setFont(Theme.font(Font.PLAIN, 13));
+            box.setRenderer(new javax.swing.DefaultListCellRenderer() {
+                @Override
+                public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index,
+                                                                       boolean selected, boolean focus) {
+                    Player p = (Player) value;
+                    String text = p == null ? "-" : p.name() + "  리더십 " + Math.round(p.detail("리더십"));
+                    return super.getListCellRendererComponent(list, text, index, selected, focus);
+                }
+            });
+            box.addActionListener(e -> {
+                Player picked = (Player) box.getSelectedItem();
+                if (!syncingCaptains && picked != null && picked != team.captain(slot)) {
+                    team.setCaptain(slot, picked);
+                    log("[주장단] " + picked.name() + " 선수를 " + titles[slot] + "(으)로 임명했습니다.");
+                    refreshSquad();
+                }
+            });
+            captainRow.add(Theme.label(titles[i], Font.PLAIN, 13, Theme.MUTED));
+            captainRow.add(box);
+        }
+        for (JComboBox<Player> box : captainBoxes) {
+            box.setToolTipText("경기에 나선 주장(없으면 부주장)의 리더십이 높을수록 패배 후 사기 하락이 줄고, 낮으면 커집니다.");
+        }
+        JPanel squadTab = new JPanel(new BorderLayout(0, 8));
+        squadTab.setOpaque(false);
+        squadTab.add(captainRow, BorderLayout.NORTH);
+        squadTab.add(Tables.scroll(squad), BorderLayout.CENTER);
+        tabs.addTab("선수단", squadTab);
         training = new TrainingPanel(team, season, this::refresh, this::advanceDays, buildIntensity());
         tabs.addTab("훈련", training);
 
@@ -688,10 +738,21 @@ class GamePanel extends JPanel {
                 .sorted(Comparator.comparing(Player::position)
                         .thenComparing(Comparator.comparingInt(Player::rating).reversed()))
                 .toList();
+        syncingCaptains = true;
+        List<Player> byLeadership = team.squad().stream()
+                .sorted(Comparator.comparingDouble((Player p) -> -p.detail("리더십"))).toList();
+        for (int i = 0; i < captainBoxes.length; i++) {
+            if (captainBoxes[i] != null) {
+                captainBoxes[i].setModel(new javax.swing.DefaultComboBoxModel<>(byLeadership.toArray(new Player[0])));
+                captainBoxes[i].setSelectedItem(team.captain(i));
+            }
+        }
+        syncingCaptains = false;
         squadModel.setRowCount(0);
         for (Player p : squadSnapshot) {
             String status = !p.isAvailable() ? "부상 (" + p.injuredRounds() + ")" : xi.contains(p) ? "선발" : "";
-            String name = p.isGenerated() ? p.name() + " *" : p.name();
+            String name = (p.isGenerated() ? p.name() + " *" : p.name())
+                    + (p == team.captain(0) ? " (C)" : p == team.captain(1) || p == team.captain(2) ? " (VC)" : "");
             String growth = p.growth() > 0 ? "+" + p.growth() : "";
             squadModel.addRow(new Object[]{p.positions(), name, p.age(), p.nationality(), p.height(), p.weight(),
                     p.foot().label(), p.rating(), p.potential(), growth, p.condition(), p.appearances(), p.goals(), status});
@@ -1100,6 +1161,11 @@ class GamePanel extends JPanel {
         Player topScorer = team.squad().stream().max(Comparator.comparingInt(Player::goals)).orElseThrow();
         season.closeSeason(topScorer);
         log("[" + season.seasonLabel() + " 시즌 결과] " + ending.title());
+        Season.Awards aw = season.awards();
+        log(String.format("[리그 시상] 리그의 수호자 %s 감독(%s) · 올해의 흥행 선수 %s · 올해의 감독 %s 감독(%s)",
+                season.managerOf(aw.guardian()), aw.guardian().name(),
+                aw.hypePlayer() == null ? "-" : aw.hypePlayer().name(),
+                season.managerOf(aw.managerOfYear()), aw.managerOfYear().name()));
         if (ending.fired() || season.isLastSeason()) {
             Ending last = ending.fired() ? ending
                     : Ending.career(team, season.titles(), season.targetsMet(), season.seasonNumber());
